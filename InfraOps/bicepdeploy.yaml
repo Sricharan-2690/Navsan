@@ -16,7 +16,7 @@ parameters:
 variables:
   location: centralindia
   projectName: talentbridge
-  azureServiceConnection: Azure-Service-Connection
+  azureServiceConnection: az-dev-svc
 
   resourceGroupName: rg-$(projectName)-$(location)-${{ parameters.environment }}
 
