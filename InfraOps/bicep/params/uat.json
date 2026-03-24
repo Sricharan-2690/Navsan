@@ -1,0 +1,19 @@
+{
+  "parameters": {
+    "env": {
+      "value": "uat"
+    },
+    "location": {
+      "value": "centralindia"
+    },
+    "projectName": {
+      "value": "talentbridge"
+    },
+    "tags": {
+      "value": {
+        "env": "uat",
+        "project": "talentbridge"
+      }
+    }
+  }
+}

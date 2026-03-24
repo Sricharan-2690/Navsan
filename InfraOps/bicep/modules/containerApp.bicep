@@ -1,0 +1,44 @@
+
+/*
+  Generic Container App (Node API / Python AI)
+  - Includes environment-based scaling
+*/
+param name string
+param envId string
+param image string
+param env string
+param tags object
+
+var minReplicas = env == 'prod' ? 2 : 1
+var maxReplicas = env == 'prod' ? 10 : 3
+
+resource app 'Microsoft.App/containerApps@2023-05-01' = {
+  name: name
+  location: resourceGroup().location
+  properties: {
+    managedEnvironmentId: envId
+    configuration: {
+      ingress: {
+        external: true
+        targetPort: 80
+      }
+    }
+    template: {
+      containers: [
+        {
+          name: name
+          image: image
+          resources: {
+            cpu: env == 'prod' ? 1 : 0.5
+            memory: env == 'prod' ? '2Gi' : '1Gi'
+          }
+        }
+      ]
+      scale: {
+        minReplicas: minReplicas
+        maxReplicas: maxReplicas
+      }
+    }
+  }
+  tags: tags
+}

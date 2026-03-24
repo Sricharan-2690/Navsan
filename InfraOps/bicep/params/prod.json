@@ -1,0 +1,19 @@
+{
+  "parameters": {
+    "env": {
+      "value": "prod"
+    },
+    "location": {
+      "value": "centralindia"
+    },
+    "projectName": {
+      "value": "talentbridge"
+    },
+    "tags": {
+      "value": {
+        "env": "prod",
+        "project": "talentbridge"
+      }
+    }
+  }
+}
