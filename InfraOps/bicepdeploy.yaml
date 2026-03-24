@@ -1,0 +1,126 @@
+trigger:
+  branches:
+    include:
+      - main
+
+parameters:
+  - name: environment
+    displayName: Environment
+    type: string
+    default: dev
+    values:
+      - dev
+      - uat
+      - prod
+
+variables:
+  location: centralindia
+  projectName: talentbridge
+  azureServiceConnection: Azure-Service-Connection
+
+  resourceGroupName: rg-$(projectName)-$(location)-${{ parameters.environment }}
+
+  bicepFile: bicep/main.bicep
+  paramFile: bicep/params/${{ parameters.environment }}.json
+
+stages:
+
+# ============================================
+# STAGE 1: VALIDATE
+# ============================================
+- stage: Validate
+  displayName: Validate Bicep Template
+
+  jobs:
+    - job: Validate
+      displayName: Run Validation
+      pool:
+        vmImage: ubuntu-latest
+
+      steps:
+        - checkout: self
+
+        - task: AzureCLI@2
+          displayName: Install Bicep CLI
+          inputs:
+            azureSubscription: $(azureServiceConnection)
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              az bicep install
+
+        - task: AzureCLI@2
+          displayName: Build Bicep (Compile to ARM)
+          inputs:
+            azureSubscription: $(azureServiceConnection)
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              az bicep build --file $(bicepFile)
+
+        - task: AzureCLI@2
+          displayName: Create Resource Group (if not exists)
+          inputs:
+            azureSubscription: $(azureServiceConnection)
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              az group create \
+                --name $(resourceGroupName) \
+                --location $(location)
+
+        - task: AzureCLI@2
+          displayName: Validate ARM Deployment
+          inputs:
+            azureSubscription: $(azureServiceConnection)
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              az deployment group validate \
+                --resource-group $(resourceGroupName) \
+                --template-file $(bicepFile) \
+                --parameters @$(paramFile)
+
+        - task: AzureCLI@2
+          displayName: What-If Deployment Preview
+          inputs:
+            azureSubscription: $(azureServiceConnection)
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              az deployment group what-if \
+                --resource-group $(resourceGroupName) \
+                --template-file $(bicepFile) \
+                --parameters @$(paramFile)
+
+# ============================================
+# STAGE 2: DEPLOY
+# ============================================
+- stage: Deploy
+  displayName: Deploy Infrastructure
+  dependsOn: Validate
+  condition: succeeded()
+
+  jobs:
+    - deployment: DeployInfra
+      displayName: Deploy Bicep Resources
+      environment: ${{ parameters.environment }}
+
+      strategy:
+        runOnce:
+          deploy:
+            steps:
+              - checkout: self
+
+              - task: AzureCLI@2
+                displayName: Deploy Bicep Template
+                inputs:
+                  azureSubscription: $(azureServiceConnection)
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: |
+                    az deployment group create \
+                      --name talentbridge-deploy-${{ parameters.environment }} \
+                      --resource-group $(resourceGroupName) \
+                      --template-file $(bicepFile) \
+                      --parameters @$(paramFile)
