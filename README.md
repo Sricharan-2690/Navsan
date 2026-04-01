@@ -1,20 +1,77 @@
-# Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+# Talent Bridge
 
-# Getting Started
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
-1.	Installation process
-2.	Software dependencies
-3.	Latest releases
-4.	API references
+AI-powered hiring automation platform. Processes candidate applications through a multi-agent AI review pipeline and delivers structured insights to recruiters.
 
-# Build and Test
-TODO: Describe and show how to build your code and run the tests. 
+## Prerequisites
 
-# Contribute
-TODO: Explain how other users and developers can contribute to make your code better. 
+- Node.js 20+
+- Python 3.11+
+- Docker Desktop
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+## Local Setup
+
+### 1. Start infrastructure
+
+```bash
+docker compose up -d
+```
+
+This starts PostgreSQL 14 (port 5432) and Redis 7 (port 6379).
+
+### 2. Frontend
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Opens on http://localhost:5173
+
+### 3. API
+
+```bash
+cd api
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Verify: `curl http://localhost:3000/healthz`
+
+### 4. AI Pipeline
+
+```bash
+cd ai-pipeline
+python3 -m venv .venv
+source .venv/bin/activate
+cp .env.example .env
+pip install -r requirements.txt
+uvicorn src.main:app --reload
+```
+
+Verify: `curl http://localhost:8000/healthz`
+
+## Project Structure
+
+```
+Talent_Bridge/
+  InfraOps/       Azure Bicep infrastructure (managed by DevOps)
+  frontend/       React + TypeScript + Tailwind
+  api/            Fastify + TypeScript (modular monolith)
+  ai-pipeline/    FastAPI + Python (AI processing service)
+```
+
+## Database
+
+Schema files are in `api/src/db/`. Docker compose auto-runs these on first start:
+
+- `master/schema.sql` - Tenant registry, branding, billing
+- `tenant/schema.sql` - Per-tenant tables (users, jobs, candidates, applications, AI reports)
+
+## Environment Variables
+
+Each service has a `.env.example` file. Copy it to `.env` before running. Local dev credentials match the docker-compose defaults.
+
+Production secrets are managed via Azure Key Vault.
