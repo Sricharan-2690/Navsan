@@ -18,9 +18,10 @@ resource redis 'Microsoft.Cache/Redis@2023-08-01' = {
       family: 'C'
       capacity: env == 'prod' ? 2 : 0
     }
+    redisVersion: '6'
     enableNonSslPort: false
     minimumTlsVersion: '1.2'
-    publicNetworkAccess: env == 'prod' ? 'Disabled' : 'Enabled'
+    publicNetworkAccess: 'Enabled'  // Standard SKU has no private endpoint support; secure via TLS + auth
   }
   tags: tags
 }

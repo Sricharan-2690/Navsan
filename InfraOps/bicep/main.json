@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.42.1.51946",
-      "templateHash": "11793897753775435797"
+      "templateHash": "7128138590807684499"
     }
   },
   "parameters": {
@@ -57,6 +57,9 @@
           "location": {
             "value": "[parameters('location')]"
           },
+          "env": {
+            "value": "[parameters('env')]"
+          },
           "tags": {
             "value": "[parameters('tags')]"
           }
@@ -68,7 +71,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.42.1.51946",
-              "templateHash": "14148547448070812050"
+              "templateHash": "8434184004053392385"
             }
           },
           "parameters": {
@@ -76,6 +79,9 @@
               "type": "string"
             },
             "location": {
+              "type": "string"
+            },
+            "env": {
               "type": "string"
             },
             "tags": {
@@ -92,7 +98,7 @@
                 "sku": {
                   "name": "PerGB2018"
                 },
-                "retentionInDays": 30
+                "retentionInDays": "[if(equals(parameters('env'), 'prod'), 90, 30)]"
               },
               "tags": "[parameters('tags')]"
             }
@@ -143,7 +149,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.42.1.51946",
-              "templateHash": "4114732168170644268"
+              "templateHash": "14936265297375857616"
             }
           },
           "parameters": {
@@ -178,9 +184,7 @@
                     "sharedKey": "[listKeys(parameters('logAnalyticsId'), '2022-10-01').primarySharedKey]"
                   }
                 },
-                "vnetConfiguration": {
-                  "infrastructureSubnetId": "[parameters('infrastructureSubnetId')]"
-                }
+                "vnetConfiguration": "[if(not(empty(parameters('infrastructureSubnetId'))), createObject('infrastructureSubnetId', parameters('infrastructureSubnetId')), null())]"
               },
               "tags": "[parameters('tags')]"
             }
@@ -233,7 +237,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.42.1.51946",
-              "templateHash": "14139781461403398731"
+              "templateHash": "3140030099584572488"
             }
           },
           "parameters": {
@@ -251,6 +255,10 @@
             },
             "env": {
               "type": "string"
+            },
+            "externalIngress": {
+              "type": "bool",
+              "defaultValue": true
             },
             "tags": {
               "type": "object"
@@ -270,7 +278,7 @@
                 "managedEnvironmentId": "[parameters('envId')]",
                 "configuration": {
                   "ingress": {
-                    "external": true,
+                    "external": "[parameters('externalIngress')]",
                     "targetPort": 80
                   }
                 },
@@ -325,6 +333,9 @@
           "env": {
             "value": "[parameters('env')]"
           },
+          "externalIngress": {
+            "value": false
+          },
           "tags": {
             "value": "[parameters('tags')]"
           }
@@ -336,7 +347,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.42.1.51946",
-              "templateHash": "14139781461403398731"
+              "templateHash": "3140030099584572488"
             }
           },
           "parameters": {
@@ -354,6 +365,10 @@
             },
             "env": {
               "type": "string"
+            },
+            "externalIngress": {
+              "type": "bool",
+              "defaultValue": true
             },
             "tags": {
               "type": "object"
@@ -373,7 +388,7 @@
                 "managedEnvironmentId": "[parameters('envId')]",
                 "configuration": {
                   "ingress": {
-                    "external": true,
+                    "external": "[parameters('externalIngress')]",
                     "targetPort": 80
                   }
                 },
@@ -628,7 +643,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.42.1.51946",
-              "templateHash": "2910949955467760681"
+              "templateHash": "10063457363882284093"
             }
           },
           "parameters": {
@@ -660,9 +675,10 @@
                   "family": "C",
                   "capacity": "[if(equals(parameters('env'), 'prod'), 2, 0)]"
                 },
+                "redisVersion": "6",
                 "enableNonSslPort": false,
                 "minimumTlsVersion": "1.2",
-                "publicNetworkAccess": "[if(equals(parameters('env'), 'prod'), 'Disabled', 'Enabled')]"
+                "publicNetworkAccess": "Enabled"
               },
               "tags": "[parameters('tags')]"
             }
@@ -746,7 +762,7 @@
         "mode": "Incremental",
         "parameters": {
           "name": {
-            "value": "[format('tbstore{0}01', parameters('env'))]"
+            "value": "[toLower(format('tbstore{0}01', parameters('env')))]"
           },
           "location": {
             "value": "[parameters('location')]"

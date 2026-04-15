@@ -21,9 +21,9 @@ resource env 'Microsoft.App/managedEnvironments@2023-05-01' = {
         sharedKey: listKeys(logAnalyticsId, '2022-10-01').primarySharedKey
       }
     }
-    vnetConfiguration: {
+    vnetConfiguration: !empty(infrastructureSubnetId) ? {
       infrastructureSubnetId: infrastructureSubnetId
-    }
+    } : null
   }
   tags: tags
 }

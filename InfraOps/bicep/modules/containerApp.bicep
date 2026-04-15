@@ -8,6 +8,7 @@ param location string
 param envId string
 param image string
 param env string
+param externalIngress bool = true
 param tags object
 
 var minReplicas = env == 'prod' ? 2 : 1
@@ -20,7 +21,7 @@ resource app 'Microsoft.App/containerApps@2023-05-01' = {
     managedEnvironmentId: envId
     configuration: {
       ingress: {
-        external: true
+        external: externalIngress
         targetPort: 80
       }
     }

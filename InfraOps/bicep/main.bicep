@@ -24,6 +24,7 @@ module log './modules/logAnalytics.bicep' = {
   params: {
     name: 'log-${prefix}'
     location: location
+    env: env
     tags: tags
   }
 }
@@ -59,6 +60,7 @@ module ai './modules/containerApp.bicep' = {
     envId: acaEnv.outputs.envId
     image: 'python:3.11'
     env: env
+    externalIngress: false
     tags: tags
   }
 }
@@ -109,7 +111,7 @@ module kv './modules/keyvault.bicep' = {
 module storage './modules/storage.bicep' = {
   name: 'storage'
   params: {
-    name: 'tbstore${env}01'
+    name: toLower('tbstore${env}01')
     location: location
     tags: tags
   }
