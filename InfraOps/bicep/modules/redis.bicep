@@ -7,7 +7,7 @@ param location string
 param env string
 param tags object
 
-var sku = env == 'prod' ? 'Premium' : 'Basic'
+var sku = env == 'prod' ? 'Standard' : 'Basic'
 
 resource redis 'Microsoft.Cache/Redis@2023-08-01' = {
   name: name
@@ -15,7 +15,7 @@ resource redis 'Microsoft.Cache/Redis@2023-08-01' = {
   properties: {
     sku: {
       name: sku
-      family: env == 'prod' ? 'P' : 'C'
+      family: 'C'
       capacity: env == 'prod' ? 2 : 0
     }
     enableNonSslPort: false
