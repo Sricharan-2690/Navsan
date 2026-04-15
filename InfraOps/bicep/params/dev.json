@@ -14,6 +14,15 @@
         "env": "dev",
         "project": "talentbridge"
       }
+    },
+    "vnetResourceGroup": {
+      "value": "rg-talentbridge-dev-cin"
+    },
+    "vnetName": {
+      "value": "vnet-talentbridge-dev01"
+    },
+    "postgresAdminUser": {
+      "value": "tbadmin"
     }
   }
 }

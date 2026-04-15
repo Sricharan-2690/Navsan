@@ -12,6 +12,10 @@ resource kv 'Microsoft.KeyVault/vaults@2023-02-01' = {
   properties: {
     tenantId: subscription().tenantId
     sku: { name: 'standard', family: 'A' }
+    enableRbacAuthorization: true
+    enableSoftDelete: true
+    softDeleteRetentionInDays: 90
+    enablePurgeProtection: true
     accessPolicies: []
   }
   tags: tags

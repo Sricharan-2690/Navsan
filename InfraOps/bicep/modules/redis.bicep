@@ -15,9 +15,12 @@ resource redis 'Microsoft.Cache/Redis@2023-08-01' = {
   properties: {
     sku: {
       name: sku
-      family: 'C'
+      family: env == 'prod' ? 'P' : 'C'
       capacity: env == 'prod' ? 2 : 0
     }
+    enableNonSslPort: false
+    minimumTlsVersion: '1.2'
+    publicNetworkAccess: env == 'prod' ? 'Disabled' : 'Enabled'
   }
   tags: tags
 }
