@@ -17,5 +17,6 @@ resource swa 'Microsoft.Web/staticSites@2022-09-01' = {
     name: sku
     tier: sku
   }
+  properties: {}
   tags: tags
 }
