@@ -7,7 +7,7 @@ param location string
 param env string
 param tags object
 
-var sku = env == 'prod' ? 'Premium' : 'Basic'
+var sku = env == 'prod' ? 'Standard' : 'Basic'
 
 resource redis 'Microsoft.Cache/Redis@2023-08-01' = {
   name: name
@@ -18,6 +18,10 @@ resource redis 'Microsoft.Cache/Redis@2023-08-01' = {
       family: 'C'
       capacity: env == 'prod' ? 2 : 0
     }
+    redisVersion: '6'
+    enableNonSslPort: false
+    minimumTlsVersion: '1.2'
+    publicNetworkAccess: 'Enabled'  // Standard SKU has no private endpoint support; secure via TLS + auth
   }
   tags: tags
 }
