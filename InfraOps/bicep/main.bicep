@@ -69,7 +69,7 @@ module frontend './modules/staticWebApp.bicep' = {
   name: 'frontend'
   params: {
     name: 'swa-${prefix}'
-    location: location
+    location: 'eastasia'         // Static Web Apps not available in centralindia
     env: env
     tags: tags
   }
