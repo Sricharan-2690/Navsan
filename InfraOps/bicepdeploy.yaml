@@ -18,10 +18,10 @@ variables:
   projectName: talentbridge
   azureServiceConnection: az-dev-svc
 
-  resourceGroupName: rg-$(projectName)-$(location)-${{ parameters.environment }}
+  resourceGroupName: rg-$(projectName)-${{ parameters.environment }}-cin
 
-  bicepFile: bicep/main.bicep
-  paramFile: bicep/params/${{ parameters.environment }}.json
+  bicepFile: InfraOps/bicep/main.bicep
+  paramFile: InfraOps/bicep/params/${{ parameters.environment }}.json
 
 stages:
 
@@ -79,7 +79,8 @@ stages:
               az deployment group validate \
                 --resource-group $(resourceGroupName) \
                 --template-file $(bicepFile) \
-                --parameters @$(paramFile)
+                --parameters @$(paramFile) \
+                postgresAdminPassword=$(POSTGRES_ADMIN_PASSWORD)
 
         - task: AzureCLI@2
           displayName: What-If Deployment Preview
@@ -91,7 +92,8 @@ stages:
               az deployment group what-if \
                 --resource-group $(resourceGroupName) \
                 --template-file $(bicepFile) \
-                --parameters @$(paramFile)
+                --parameters @$(paramFile) \
+                postgresAdminPassword=$(POSTGRES_ADMIN_PASSWORD)
 
 # ============================================
 # STAGE 2: DEPLOY
@@ -123,4 +125,5 @@ stages:
                       --name talentbridge-deploy-${{ parameters.environment }} \
                       --resource-group $(resourceGroupName) \
                       --template-file $(bicepFile) \
-                      --parameters @$(paramFile)
+                      --parameters @$(paramFile) \
+                      postgresAdminPassword=$(POSTGRES_ADMIN_PASSWORD)

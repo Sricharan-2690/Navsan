@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
     role VARCHAR(50) NOT NULL,
     is_active BOOLEAN DEFAULT TRUE,
     last_login TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- Job listings
@@ -38,7 +39,9 @@ CREATE TABLE IF NOT EXISTS candidates (
     consent_timestamp TIMESTAMP WITH TIME ZONE,
     consent_ip_address INET,
     consent_notice_version VARCHAR(20),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    is_flagged BOOLEAN DEFAULT FALSE,       -- manual flag: duplicate, compliance hold, or review required
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- Applications (candidate + job combination)
@@ -51,7 +54,8 @@ CREATE TABLE IF NOT EXISTS applications (
     audio_blob_url TEXT,
     form_data JSONB,
     stage INTEGER DEFAULT 1,
-    stage1_score INTEGER,
+    stage1_score INTEGER CHECK (stage1_score BETWEEN 0 AND 100),
+    is_active BOOLEAN DEFAULT TRUE,
     submitted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     UNIQUE(candidate_id, job_id)
@@ -63,7 +67,7 @@ CREATE TABLE IF NOT EXISTS applications (
 CREATE TABLE IF NOT EXISTS ai_reports (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     application_id UUID REFERENCES applications(id) ON DELETE CASCADE,
-    overall_score INTEGER,
+    overall_score INTEGER CHECK (overall_score BETWEEN 0 AND 100),
     confidence_level VARCHAR(20),
     combined_report JSONB NOT NULL,
     processing_time_ms INTEGER,
@@ -72,14 +76,17 @@ CREATE TABLE IF NOT EXISTS ai_reports (
     UNIQUE(application_id)
 );
 
--- Individual AI agent results
+-- Individual AI agent results (with explainability for EU AI Act compliance)
 CREATE TABLE IF NOT EXISTS ai_agent_results (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     report_id UUID REFERENCES ai_reports(id) ON DELETE CASCADE,
     agent_name VARCHAR(50) NOT NULL,
     agent_version VARCHAR(20) DEFAULT '1.0',
     result JSONB NOT NULL,
-    score INTEGER,
+    score INTEGER CHECK (score BETWEEN 0 AND 100),
+    reasoning_chain TEXT,
+    confidence_score INTEGER CHECK (confidence_score BETWEEN 0 AND 100),
+    llm_metadata JSONB,
     processing_time_ms INTEGER,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -106,7 +113,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     status VARCHAR(20) DEFAULT 'pending',
     sent_at TIMESTAMP WITH TIME ZONE,
     error_message TEXT,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- Indexes
@@ -118,3 +126,36 @@ CREATE INDEX IF NOT EXISTS idx_ai_agent_results_report_id ON ai_agent_results(re
 CREATE INDEX IF NOT EXISTS idx_recruiter_actions_application_id ON recruiter_actions(application_id);
 CREATE INDEX IF NOT EXISTS idx_candidates_email ON candidates(email);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
+
+-- Partial indexes for common filtered queries
+CREATE INDEX IF NOT EXISTS idx_applications_active ON applications(job_id) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_candidates_flagged ON candidates(id) WHERE is_flagged = TRUE;
+
+-- Auto-update updated_at on row modification
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER trg_users_updated_at
+  BEFORE UPDATE ON users
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE OR REPLACE TRIGGER trg_jobs_updated_at
+  BEFORE UPDATE ON jobs
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE OR REPLACE TRIGGER trg_candidates_updated_at
+  BEFORE UPDATE ON candidates
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE OR REPLACE TRIGGER trg_applications_updated_at
+  BEFORE UPDATE ON applications
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE OR REPLACE TRIGGER trg_notifications_updated_at
+  BEFORE UPDATE ON notifications
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();

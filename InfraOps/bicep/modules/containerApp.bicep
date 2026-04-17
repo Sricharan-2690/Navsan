@@ -4,9 +4,11 @@
   - Includes environment-based scaling
 */
 param name string
+param location string
 param envId string
 param image string
 param env string
+param externalIngress bool = true
 param tags object
 
 var minReplicas = env == 'prod' ? 2 : 1
@@ -14,12 +16,12 @@ var maxReplicas = env == 'prod' ? 10 : 3
 
 resource app 'Microsoft.App/containerApps@2023-05-01' = {
   name: name
-  location: resourceGroup().location
+  location: location
   properties: {
     managedEnvironmentId: envId
     configuration: {
       ingress: {
-        external: true
+        external: externalIngress
         targetPort: 80
       }
     }
@@ -29,7 +31,7 @@ resource app 'Microsoft.App/containerApps@2023-05-01' = {
           name: name
           image: image
           resources: {
-            cpu: env == 'prod' ? 1 : 0.5
+            cpu: env == 'prod' ? json('1') : json('0.5')
             memory: env == 'prod' ? '2Gi' : '1Gi'
           }
         }
