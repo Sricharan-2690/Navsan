@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     match_threshold INTEGER DEFAULT 60,
     created_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    closing_date TIMESTAMP WITH TIME ZONE,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
