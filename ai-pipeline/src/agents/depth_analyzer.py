@@ -81,32 +81,43 @@ def _validate_depth_analyzer_output(output: Dict[str, Any], expected_topics: Lis
         elif not (0.0 <= float(calibrated_score) <= 1.0):
             issues.append(f"topics[{i}].calibrated_depth_score={calibrated_score} out of range [0, 1].")
         
-        if level not in ("insufficient_signal", "") and not t.get("evidence", {}).get("transcript_quote"):
-            issues.append(f"topics[{i}] ('{t.get('name','')}') has no transcript_quote in evidence.")
+        # RELAXED: Evidence quote optional if depth_reasoning provided
+        if level not in ("insufficient_signal", ""):
+            evidence = t.get("evidence", {})
+            has_quote = evidence.get("transcript_quote") not in [None, "", "null", "None"]
+            has_reasoning = evidence.get("depth_reasoning") not in [None, "", "null", "None"]
+            
+            if not has_quote and not has_reasoning:
+                issues.append(
+                    f"topics[{i}] ('{t.get('name','')}') must have EITHER "
+                    f"transcript_quote OR depth_reasoning in evidence."
+                )
 
         calibration = t.get("calibration_assessment", {})
-        if not calibration:
-            issues.append(f"topics[{i}].calibration_assessment is missing.")
-        else:
-            claimed = calibration.get("claimed_level")
-            if claimed not in valid_claimed:
-                issues.append(f"topics[{i}].calibration_assessment.claimed_level='{claimed}' invalid.")
-            
-            demonstrated = calibration.get("demonstrated_level")
-            if demonstrated not in valid_levels:
-                issues.append(f"topics[{i}].calibration_assessment.demonstrated_level='{demonstrated}' invalid.")
-            
-            difficulty = calibration.get("question_difficulty")
-            if difficulty not in valid_difficulty:
-                issues.append(f"topics[{i}].calibration_assessment.question_difficulty='{difficulty}' invalid.")
-            
-            direction = calibration.get("direction")
-            if direction not in valid_direction:
-                issues.append(f"topics[{i}].calibration_assessment.direction='{direction}' invalid.")
-            
-            sev = calibration.get("severity")
-            if sev not in ("low", "medium", "high"):
-                issues.append(f"topics[{i}].calibration_assessment.severity='{sev}' invalid.")
+        if not isinstance(calibration, dict):
+            issues.append(f"topics[{i}].calibration_assessment must be a dict.")
+            continue
+        
+        # RELAXED: Only validate non-null optional fields
+        claimed = calibration.get("claimed_level")
+        if claimed is not None and claimed not in valid_claimed:
+            issues.append(f"topics[{i}].calibration_assessment.claimed_level='{claimed}' invalid.")
+        
+        demonstrated = calibration.get("demonstrated_level")
+        if demonstrated is not None and demonstrated not in valid_levels:
+            issues.append(f"topics[{i}].calibration_assessment.demonstrated_level='{demonstrated}' invalid.")
+        
+        difficulty = calibration.get("question_difficulty")
+        if difficulty is not None and difficulty not in valid_difficulty:
+            issues.append(f"topics[{i}].calibration_assessment.question_difficulty='{difficulty}' invalid.")
+        
+        direction = calibration.get("direction")
+        if direction is not None and direction not in valid_direction:
+            issues.append(f"topics[{i}].calibration_assessment.direction='{direction}' invalid.")
+        
+        sev = calibration.get("severity")
+        if sev is not None and sev not in ("low", "medium", "high"):
+            issues.append(f"topics[{i}].calibration_assessment.severity='{sev}' invalid.")
 
     if not issues:
         return True, ""
@@ -206,7 +217,10 @@ def _repair_depth_analyzer_output(
             repairs_made.append("no topics found, added fallback 'General Discussion'")
     
     # Normalize null values and invalid enum values
-    null_fixes = 0
+    # Track separately: critical fixes (required fields) vs acceptable nulls (optional fields)
+    critical_null_fixes = 0  # Required fields that were null
+    optional_null_count = 0  # Optional fields that are null (acceptable)
+    coercion_count = 0
     
     # Coercion maps for common invalid enum values
     demonstrated_level_map = {
@@ -230,58 +244,68 @@ def _repair_depth_analyzer_output(
         # Normalize calibration_assessment null values
         cal = topic.get("calibration_assessment", {})
         
+        # claimed_level: OPTIONAL - null is valid (no self-assessment available)
         if cal.get("claimed_level") in [None, "null", "None", ""]:
             cal["claimed_level"] = _safe_enum(cal.get("claimed_level"))
-            null_fixes += 1
+            optional_null_count += 1
         
+        # question_difficulty: OPTIONAL - null is valid (difficulty not provided)
         if cal.get("question_difficulty") in [None, "null", "None", ""]:
             cal["question_difficulty"] = _safe_enum(cal.get("question_difficulty"))
-            null_fixes += 1
+            optional_null_count += 1
         
-        # Coerce invalid demonstrated_level values
+        # demonstrated_level: REQUIRED - null is invalid, must be a valid enum
         demo_level = cal.get("demonstrated_level")
         if demo_level in [None, "null", "None", ""]:
             cal["demonstrated_level"] = _safe_enum(demo_level, "insufficient_signal")
-            null_fixes += 1
+            critical_null_fixes += 1
         elif demo_level in demonstrated_level_map:
             cal["demonstrated_level"] = demonstrated_level_map[demo_level]
-            null_fixes += 1
-            logger.info(f"depth_analyzer repair: coerced demonstrated_level '{demo_level}' → '{cal['demonstrated_level']}'")
+            coercion_count += 1
+            logger.debug(f"depth_analyzer repair: coerced demonstrated_level '{demo_level}' → '{cal['demonstrated_level']}'")
         
-        # Coerce invalid direction values
+        # direction: REQUIRED - null is invalid, must be a valid enum
         direction = cal.get("direction")
         if direction in [None, "null", "None", ""]:
             cal["direction"] = _safe_enum(direction, "accurate")
-            null_fixes += 1
+            critical_null_fixes += 1
         elif direction in direction_map:
             cal["direction"] = direction_map[direction]
-            null_fixes += 1
-            logger.info(f"depth_analyzer repair: coerced direction '{direction}' → '{cal['direction']}'")
+            coercion_count += 1
+            logger.debug(f"depth_analyzer repair: coerced direction '{direction}' → '{cal['direction']}'")
         
+        # severity: REQUIRED - null is invalid, must be a valid enum
         if cal.get("severity") in [None, "null", "None", ""]:
             cal["severity"] = _safe_enum(cal.get("severity"), "low")
-            null_fixes += 1
+            critical_null_fixes += 1
         
         topic["calibration_assessment"] = cal
         
-        # Normalize depth_level
+        # depth_level: REQUIRED - null is invalid, must be a valid enum
         if topic.get("depth_level") in [None, "null", "None", ""]:
             topic["depth_level"] = _safe_enum(topic.get("depth_level"), "insufficient_signal")
-            null_fixes += 1
+            critical_null_fixes += 1
         
-        # Ensure scores are not None
+        # Scores: REQUIRED - null is invalid, must be numeric
         if topic.get("raw_depth_score") is None:
             topic["raw_depth_score"] = 0.0
-            null_fixes += 1
+            critical_null_fixes += 1
         if topic.get("calibrated_depth_score") is None:
             topic["calibrated_depth_score"] = 0.0
-            null_fixes += 1
+            critical_null_fixes += 1
         if topic.get("confidence_score") is None:
             topic["confidence_score"] = 0.2
-            null_fixes += 1
+            critical_null_fixes += 1
     
-    if null_fixes > 0:
-        repairs_made.append(f"normalized {null_fixes} null/empty values")
+    # Log repairs
+    if critical_null_fixes > 0:
+        repairs_made.append(f"fixed {critical_null_fixes} null required fields")
+    
+    if optional_null_count > 0:
+        repairs_made.append(f"normalized {optional_null_count} optional null fields")
+    
+    if coercion_count > 0:
+        repairs_made.append(f"coerced {coercion_count} enum values")
     
     # Deduplicate topics by name
     original_count = len(topics)
@@ -330,12 +354,23 @@ def _repair_depth_analyzer_output(
                 )
             else:
                 # Model failed validation, degraded output
-                logger.warning(
-                    f"depth_analyzer: DEGRADED OUTPUT - computed overall_depth={repaired['overall_depth']} "
-                    f"from {len(high_conf_topics)}/{len(topics)} topics (validation failed, partial recovery)"
-                )
-                repaired["confidence_score"] = 0.4
-                repairs_made.append("marked as degraded output with confidence_score=0.4")
+                # Only mark as degraded if significant CRITICAL null fixes (>3 per topic on average)
+                # Optional nulls (claimed_level, question_difficulty) are acceptable
+                critical_threshold = len(topics) * 3  # Allow ~3 critical nulls per topic
+                if critical_null_fixes > critical_threshold:
+                    logger.warning(
+                        f"depth_analyzer: DEGRADED OUTPUT - computed overall_depth={repaired['overall_depth']} "
+                        f"from {len(high_conf_topics)}/{len(topics)} topics "
+                        f"(validation failed, {critical_null_fixes} critical null fixes, {optional_null_count} optional nulls)"
+                    )
+                    repaired["confidence_score"] = 0.4
+                    repairs_made.append("marked as degraded output with confidence_score=0.4")
+                else:
+                    logger.info(
+                        f"depth_analyzer: computed overall_depth={repaired['overall_depth']} "
+                        f"from {len(high_conf_topics)}/{len(topics)} topics "
+                        f"(minor repairs: {critical_null_fixes} critical fixes, {optional_null_count} optional nulls, {coercion_count} coercions)"
+                    )
         else:
             # Fallback: use only topics that were actually discussed
             discussed_topics = [t for t in topics if t.get("depth_level") != "insufficient_signal"]

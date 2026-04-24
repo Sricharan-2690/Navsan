@@ -243,17 +243,147 @@ async def run_preprocessor(state: AgentState) -> dict:
 # ══════════════════════════════════════════════════════════════════════════════
 
 def build_gate_reject_payload(state: AgentState) -> dict:
-    """Build payload for candidates rejected at gate."""
+    """
+    Build payload for candidates rejected at gate.
+    
+    Creates a minimal rejection report so downstream systems can distinguish
+    between gate rejects and pipeline failures.
+    """
     jd_result = state.get("jd_match_result", {})
+    risk_result = state.get("risk_result", {})
+    
     match_score = jd_result.get("match_score", 0.0)
-    missing = jd_result.get("missing_skills", [])
-
+    risk_score = risk_result.get("risk_score", 0.0)
+    missing_required = jd_result.get("missing_required", [])
+    matched_required = jd_result.get("matched_required", [])
+    required_skills = jd_result.get("required_skills", [])
+    
+    # Determine primary rejection reason
+    if match_score < 0.30:
+        reason = "insufficient_jd_match"
+        reason_detail = f"Match score ({match_score:.2f}) below minimum threshold (0.30)"
+    elif missing_required and len(missing_required) >= len(required_skills) * 0.5:
+        reason = "missing_critical_skills"
+        reason_detail = f"Missing {len(missing_required)} of {len(required_skills)} required skills"
+    elif risk_score > 0.55:
+        reason = "high_risk_profile"
+        reason_detail = f"Risk score ({risk_score:.2f}) exceeds threshold (0.55)"
+    else:
+        reason = "gate_criteria_not_met"
+        reason_detail = "Candidate did not meet initial screening criteria"
+    
     logger.info(
         f"build_gate_reject_payload: candidate rejected at gate "
-        f"(match_score={match_score:.3f}, missing_skills={len(missing)})"
+        f"(reason={reason}, match_score={match_score:.3f}, "
+        f"risk_score={risk_score:.3f}, missing_skills={len(missing_required)})"
     )
+    
+    # Build minimal rejection report
+    rejection_report = {
+        "evaluation_summary": {
+            "recommendation": "decline",
+            "overall_score": 0.0,
+            "role_fit": "poor_fit",
+            "summary_statement": f"Candidate rejected at initial screening: {reason_detail}",
+            "confidence": "high"
+        },
+        "gate_rejection": {
+            "rejected_at_gate": True,
+            "reason": reason,
+            "reason_detail": reason_detail,
+            "tier1_results": {
+                "match_score": match_score,
+                "risk_score": risk_score,
+                "skill_coverage": jd_result.get("skill_coverage", 0.0),
+                "matched_required": matched_required,
+                "missing_required": missing_required,
+                "required_skills": required_skills
+            }
+        },
+        "score_breakdown": {
+            "core_skills": {
+                "score": 0.0,
+                "weight": 0.30,
+                "reasoning": f"Gate rejected: {reason}",
+                "confidence": "high"
+            },
+            "experience_relevance": {
+                "score": 0.0,
+                "weight": 0.25,
+                "reasoning": "Not evaluated (gate rejected)",
+                "confidence": "n/a"
+            },
+            "domain_knowledge": {
+                "score": 0.0,
+                "weight": 0.20,
+                "reasoning": "Not evaluated (gate rejected)",
+                "confidence": "n/a"
+            },
+            "communication": {
+                "score": 0.0,
+                "weight": 0.15,
+                "reasoning": "Not evaluated (gate rejected)",
+                "confidence": "n/a"
+            },
+            "behavioral_fit": {
+                "score": 0.0,
+                "weight": 0.10,
+                "reasoning": "Not evaluated (gate rejected)",
+                "confidence": "n/a"
+            },
+            "calibration_adjustment": {
+                "score": 0.0,
+                "reasoning": "Not evaluated (gate rejected)"
+            },
+            "risk_penalty": {
+                "score": 0.0,
+                "reasoning": f"Tier 1 risk score: {risk_score:.3f}"
+            },
+            "low_signal_penalty": {
+                "score": 0.0,
+                "reasoning": "Not evaluated (gate rejected)"
+            },
+            "final_score": 0.0,
+            "derivation_note": "Gate rejected - LLM agents not invoked"
+        },
+        "core_skill_analysis": [],
+        "missing_skills": missing_required,
+        "strengths": [],
+        "interview_guidance": {
+            "recommended_round": "none",
+            "focus_areas": [],
+            "suggested_questions": [],
+            "risk_validation_questions": []
+        },
+        "final_decision": {
+            "decision": "decline",
+            "justification": {
+                "strengths": [],
+                "concerns": [reason_detail]
+            },
+            "hiring_manager_note": f"Candidate rejected at initial screening. {reason_detail}. Full evaluation not performed."
+        },
+        "signal_quality": {
+            "overall_signal_strength": "tier1_only",
+            "resume_completeness": "not_evaluated",
+            "transcript_word_count": 0,
+            "low_signal_flags": ["Gate rejected - LLM agents not invoked"]
+        },
+        "metadata": {
+            "provider": "tier1_only",
+            "model": "n/a",
+            "latency_ms": 0,
+            "token_estimate": 0,
+            "retry_count": 0,
+            "agents_used": ["jd_matcher", "risk_analyzer"],
+            "tier1_gate_passed": False,
+            "degraded_agents": []
+        }
+    }
 
     return {
+        "final_report_json": rejection_report,
+        "agent_3_output": rejection_report,  # For consistency
         "text_payload": None,
         "agent_a_status": AgentStatus.OK,
         "pipeline_status": AgentStatus.OK,

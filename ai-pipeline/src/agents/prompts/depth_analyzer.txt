@@ -141,6 +141,90 @@ TASK:
   Example: If "Python" or "Kubernetes" appear in EXTRACTED TOPICS but have no 
   self-assessment, still analyze the candidate's demonstrated Python/K8s depth.
 
+━━━ VALID ENUM VALUES (USE EXACTLY) ━━━
+
+🔥 CRITICAL: Use ONLY these exact values. Synonyms will be coerced but may reduce confidence.
+
+depth_level:
+  ✅ "shallow" - No mechanism, no specifics, surface-level only
+  ✅ "adequate" - Working explanation with concrete details
+  ✅ "deep" - Volunteered detail, tradeoffs, could extend approach
+  ✅ "insufficient_signal" - Topic not discussed in interview
+  ❌ DO NOT USE: moderate, medium, intermediate, basic, advanced, expert
+
+demonstrated_level (in calibration_assessment):
+  ✅ "shallow" | "adequate" | "deep" | "insufficient_signal"
+  ❌ DO NOT USE: moderate, medium, intermediate, basic, advanced, expert, beginner
+
+direction (in calibration_assessment):
+  ✅ "sandbagging" - Understated ability (claimed < demonstrated)
+  ✅ "accurate" - Claimed level matches demonstrated level
+  ✅ "overreach" - Overstated ability (claimed > demonstrated)
+  ❌ DO NOT USE: inaccurate, misaligned, aligned, match, mismatch
+
+claimed_level (in calibration_assessment):
+  ✅ "beginner" | "intermediate" | "advanced" | "expert" | null
+  
+question_difficulty (in calibration_assessment):
+  ✅ "easy" | "medium" | "hard" | null
+
+severity (in calibration_assessment):
+  ✅ "low" | "medium" | "high"
+
+━━━ NULL VALUE HANDLING ━━━
+
+🔥 CRITICAL: Understand the difference between JSON null and string "null"
+
+CORRECT (JSON null):
+  "claimed_level": null          ✅ Use this when value is not available
+  "question_difficulty": null    ✅ Use this when not applicable
+  "transcript_quote": null       ✅ Use this when no direct quote exists
+
+INCORRECT (string "null"):
+  "claimed_level": "null"        ❌ This is a STRING, not null
+  "question_difficulty": "null"  ❌ This will fail validation
+  "transcript_quote": "null"     ❌ This is not a valid quote
+
+WHEN TO USE NULL:
+- claimed_level: null if no self-assessment data available
+- question_difficulty: null if question difficulty not provided or unclear
+- transcript_quote: null if no direct verbatim quote available (provide depth_reasoning instead)
+
+WHEN NOT TO USE NULL:
+- depth_level: NEVER null (use "insufficient_signal" instead)
+- demonstrated_level: NEVER null (use "insufficient_signal" instead)
+- direction: NEVER null (use "accurate" if no calibration possible)
+- severity: NEVER null (use "low" as default)
+- raw_depth_score: NEVER null (use 0.0 for no signal)
+- calibrated_depth_score: NEVER null (use 0.0 for no signal)
+- confidence_score: NEVER null (use 0.1-0.3 for low confidence)
+
+━━━ EVIDENCE REQUIREMENTS ━━━
+
+For each topic with depth_level NOT "insufficient_signal", you MUST provide EITHER:
+  1. transcript_quote (verbatim quote from candidate) OR
+  2. depth_reasoning (1-2 sentence explanation)
+
+PREFERRED: Provide BOTH when possible
+ACCEPTABLE: transcript_quote=null if no direct quote, but depth_reasoning REQUIRED
+INVALID: Both transcript_quote=null AND depth_reasoning empty/null
+
+Example (no direct quote):
+{
+  "evidence": {
+    "transcript_quote": null,
+    "depth_reasoning": "Candidate discussed Redis caching conceptually but provided no specific configuration details or metrics."
+  }
+}
+
+Example (with quote):
+{
+  "evidence": {
+    "transcript_quote": "We used Redis with 5-minute TTL on session data; cut DB load by 30%.",
+    "depth_reasoning": "Provided specific TTL value and quantified impact, demonstrating adequate depth."
+  }
+}
+
 ━━━ DEPTH SCALE (anchor every score to observable evidence) ━━━
 
   shallow (0.0–0.4)

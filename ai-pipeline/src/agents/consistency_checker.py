@@ -56,12 +56,16 @@ def _validate_consistency_checker_output(output: Dict[str, Any]) -> Tuple[bool, 
         if not flag.get("resume_quote", "").strip():
             issues.append(f"inconsistencies[{i}].resume_quote is empty — required for all types.")
         tq = flag.get("transcript_quote", "")
-        # For omission, check it has the "question → response" separator
-        if t == "omission" and tq and "→" not in tq and "->" not in tq:
-            issues.append(
-                f"inconsistencies[{i}].transcript_quote for omission must contain "
-                f"'[interviewer question] → [evasive response]' format."
-            )
+        # For omission, transcript_quote is optional (may be null if candidate gave no response)
+        if t == "omission" and tq and tq not in [None, "", "null", "None"]:
+            if "→" not in tq and "->" not in tq:
+                issues.append(
+                    f"inconsistencies[{i}].transcript_quote for omission, if provided, must contain "
+                    f"'[interviewer question] → [candidate response]' format."
+                )
+        # For other types, transcript_quote is required
+        elif t != "omission" and not tq:
+            issues.append(f"inconsistencies[{i}].transcript_quote is required for type '{t}'.")
         # Catch meta-comments in transcript_quote
         meta = ("not mentioned", "did not mention", "no mention", "not discussed", "wasn't mentioned")
         if tq and any(m in tq.lower() for m in meta):

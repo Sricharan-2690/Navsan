@@ -121,19 +121,61 @@ TASK:
                       mismatch is about self-assessment, not resume wording.
 
 ━━━ TRANSCRIPT_QUOTE RULES BY TYPE ━━━
+
+🔥 CRITICAL: Understand JSON null vs string "null"
+- Use JSON null (not the string "null") when no quote is available
+- NEVER use meta-comments like "not mentioned" or "did not discuss"
+
   contradiction, exaggeration, timeline_mismatch, self_assessment_mismatch:
     transcript_quote MUST be a direct verbatim quote from the candidate. Required, non-empty.
+    If no verbatim quote exists, you cannot flag this type of inconsistency.
 
   omission:
-    transcript_quote MUST contain TWO parts separated by " → ":
-      Part 1: the interviewer's exact question (verbatim)
-      Part 2: the candidate's evasive or empty response (verbatim)
+    transcript_quote is OPTIONAL. Use one of these formats:
+    
+    FORMAT 1 (preferred): "[interviewer question] → [candidate evasive response]"
     Example: "Can you walk me through the caching layer? → We had some caching stuff going on."
-    If the candidate gave no response at all, use: "[no response given to direct question]"
+    
+    FORMAT 2 (if no response): null (JSON null, not string "null")
+    Example: If candidate completely ignored the question, set transcript_quote to null
+    
+    FORMAT 3 (if no response given): "[interviewer question] → [no response given to direct question]"
+    
+    ❌ INVALID: "Candidate did not mention the caching layer" (meta-comment)
+    ❌ INVALID: "not discussed in transcript" (meta-comment)
+    ❌ INVALID: "null" (string, not JSON null)
 
   missing_claims (evidence_map only):
     transcript_quote = null — by definition there is no quote.
     Do NOT fabricate a quote. Use null explicitly.
+
+━━━ VALID ENUM VALUES (USE EXACTLY) ━━━
+
+inconsistency type:
+  ✅ "contradiction" - Resume states X, transcript states opposite
+  ✅ "exaggeration" - Resume implies more than transcript supports
+  ✅ "timeline_mismatch" - Dates/durations don't reconcile
+  ✅ "omission" - Directly asked, gave evasive/empty response
+  ✅ "self_assessment_mismatch" - Stated level inconsistent with demonstrated depth
+  ❌ DO NOT USE: discrepancy, mismatch, inconsistency, gap
+
+severity:
+  ✅ "low" | "medium" | "high"
+  ❌ DO NOT USE: minor, moderate, major, critical, severe
+
+verified_claims strength:
+  ✅ "strong" - Candidate elaborated with mechanism/numbers
+  ✅ "moderate" - Candidate confirmed without detail
+  ✅ "weak" - Candidate vaguely referenced it
+  ❌ DO NOT USE: high, low, partial, full
+
+probe priority:
+  ✅ "low" | "medium" | "high"
+  ❌ DO NOT USE: critical, urgent, optional
+
+transcript_coverage:
+  ✅ "adequate" | "thin" | "minimal"
+  ❌ DO NOT USE: good, poor, complete, incomplete
 
 ━━━ EVIDENCE MAP RULES ━━━
   verified_claims   → Resume claim that the transcript actively supports with specifics.
