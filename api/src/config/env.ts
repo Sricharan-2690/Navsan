@@ -47,5 +47,8 @@ export const envConfig = {
   // Internal service-to-service secret (AI Pipeline → Node API callback)
   INTERNAL_SECRET: process.env.INTERNAL_SECRET || 'dev-internal-secret-change-in-prod',
 
+  // Candidate Session Secret for Stage 2 uploads
+  CANDIDATE_SESSION_SECRET: process.env.CANDIDATE_SESSION_SECRET || 'dev-candidate-session-secret',
+
   LOG_LEVEL: process.env.LOG_LEVEL || 'info',
 } as const;

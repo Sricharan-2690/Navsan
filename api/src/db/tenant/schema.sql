@@ -110,6 +110,35 @@ CREATE TABLE IF NOT EXISTS ai_agent_results (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Stage 1 AI Screening Results
+CREATE TABLE IF NOT EXISTS ai_screening_results (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    application_id UUID REFERENCES applications(id) ON DELETE CASCADE,
+    score INTEGER CHECK (score BETWEEN 0 AND 100),
+    description TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(application_id)
+);
+
+-- Parsed Resume Data
+CREATE TABLE IF NOT EXISTS resume_parses (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    application_id UUID REFERENCES applications(id) ON DELETE CASCADE,
+    summary TEXT,
+    skills JSONB,
+    experience JSONB,
+    projects JSONB,
+    education JSONB,
+    achievements JSONB,
+    certifications JSONB,
+    publications JSONB,
+    extra_sections JSONB,
+    metadata JSONB,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(application_id)
+);
+
 -- Recruiter actions (append-only audit trail)
 CREATE TABLE IF NOT EXISTS recruiter_actions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -173,6 +202,10 @@ CREATE OR REPLACE TRIGGER trg_candidates_updated_at
 
 CREATE OR REPLACE TRIGGER trg_applications_updated_at
   BEFORE UPDATE ON applications
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE OR REPLACE TRIGGER trg_resume_parses_updated_at
+  BEFORE UPDATE ON resume_parses
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 CREATE OR REPLACE TRIGGER trg_notifications_updated_at

@@ -2,32 +2,103 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { db } from '../../db/knex.js';
 import { getTenantDb } from '../../db/getTenantDb.js';
 import { sendEmailQueue } from '../../queue/bullmq.js';
-import { getMaskedId } from '../../utils/redisUtils.js';
+import { getMaskedId, generateStage2Token } from '../../utils/redisUtils.js';
 
 export async function internalCallbackController(request: FastifyRequest, reply: FastifyReply) {
   const body = request.body as any;
 
+  // Log the raw incoming body deeply to the terminal for debugging!
+  console.dir(body, { depth: null, colors: true });
+
   // ─── STAGE 1: Resume Screening Callback ─────────────────────────────────────
   if (body.stage === 1) {
-    const { application_id, score, reasoning, tenant_db_name } = body;
+    const { 
+      application_id, 
+      job_id, 
+      screening_result, 
+      sensitive_data, 
+      non_sensitive_data, 
+      error: aiError, 
+      tenant_db_name 
+    } = body;
 
     // Use the tenant DB if provided, otherwise fall back to master DB
     const tenantDb = tenant_db_name ? getTenantDb(tenant_db_name) : db;
 
-    const status = score >= 65 ? 'awaiting_audio' : 'rejected';
+    if (aiError) {
+      await tenantDb('applications')
+        .where({ id: application_id })
+        .update({ status: 'screening_failed', updated_at: tenantDb.fn.now() });
+      request.log.error(`[Callback] Stage 1 failed for app ${application_id}: ${aiError}`);
+      return reply.send({ status: 'ok', application_status: 'screening_failed' });
+    }
+
+    const application = await tenantDb('applications').where({ id: application_id }).first();
+    if (!application) {
+      return reply.status(404).send({ error: `Application ${application_id} not found` });
+    }
+    const candidate = await tenantDb('candidates').where({ id: application.candidate_id }).first();
+    const job = await tenantDb('jobs').where({ id: application.job_id }).first();
+
+    // 1. Save Resume Parses
+    if (non_sensitive_data) {
+      const parsesData = {
+        application_id,
+        summary: non_sensitive_data.summary || null,
+        skills: JSON.stringify(non_sensitive_data.skills || {}),
+        experience: JSON.stringify(non_sensitive_data.experience || []),
+        projects: JSON.stringify(non_sensitive_data.projects || []),
+        education: JSON.stringify(non_sensitive_data.education || []),
+        achievements: JSON.stringify(non_sensitive_data.achievements || []),
+        certifications: JSON.stringify(non_sensitive_data.certifications || []),
+        publications: JSON.stringify(non_sensitive_data.publications || []),
+        extra_sections: JSON.stringify(non_sensitive_data.extra_sections || {}),
+        metadata: JSON.stringify(non_sensitive_data.metadata || {}),
+      };
+      
+      const existingParse = await tenantDb('resume_parses').where({ application_id }).first();
+      if (existingParse) {
+        await tenantDb('resume_parses').where({ application_id }).update({ ...parsesData, updated_at: tenantDb.fn.now() });
+      } else {
+        await tenantDb('resume_parses').insert(parsesData);
+      }
+    }
+
+    // 2. Save Screening Results
+    const score = screening_result?.score || 0;
+    const description = screening_result?.description || '';
+
+    const existingResult = await tenantDb('ai_screening_results').where({ application_id }).first();
+    if (existingResult) {
+      await tenantDb('ai_screening_results').where({ application_id }).update({ score, description, created_at: tenantDb.fn.now() });
+    } else {
+      await tenantDb('ai_screening_results').insert({ application_id, score, description });
+    }
+
+    // 3. Update Candidate Location & Links
+    if (sensitive_data && candidate) {
+      const updateData: any = {};
+      if (sensitive_data.location) updateData.location = sensitive_data.location;
+      if (sensitive_data.links) updateData.links = JSON.stringify(sensitive_data.links); // Best to stringify json arrays for simplicity
+      
+      if (Object.keys(updateData).length > 0) {
+        await tenantDb('candidates').where({ id: candidate.id }).update(updateData);
+      }
+    }
+
+    // 4. Dynamic thresholding
+    const threshold = job?.match_threshold || 65;
+    const status = score >= threshold ? 'awaiting_audio' : 'rejected';
 
     await tenantDb('applications')
       .where({ id: application_id })
       .update({ status, stage1_score: score, updated_at: tenantDb.fn.now() });
 
-    // Fetch application → candidate + job for email
-    const application = await tenantDb('applications').where({ id: application_id }).first();
-    const candidate   = await tenantDb('candidates').where({ id: application?.candidate_id }).first();
-    const job         = await tenantDb('jobs').where({ id: application?.job_id }).first();
-
     if (candidate) {
       if (status === 'awaiting_audio') {
-        // ✅ PASS: Send Stage 2 invite with name and job title
+        const stage2Token = await generateStage2Token(application_id);
+        
+        // ✅ PASS: Send Stage 2 invite
         await sendEmailQueue.add('stage2-invite', {
           to: candidate.email,
           subject: `🎉 Stage 2 Invitation — ${job?.title || 'Your Application'}`,
@@ -35,12 +106,12 @@ export async function internalCallbackController(request: FastifyRequest, reply:
           data: {
             name: candidate.name,
             job_title: job?.title || 'the role',
-            stage2_link: `${process.env.FRONTEND_URL || 'https://talentbridge.io'}/stage2/${application_id}`,
+            stage2_link: `${process.env.FRONTEND_URL || 'https://talentbridge.io'}/stage2/${stage2Token}`,
           }
         });
-        request.log.info(`[Callback] Stage 1 PASS → stage2-invite sent to ${candidate.email}`);
+        request.log.info(`[Callback] Stage 1 PASS (score: ${score} >= ${threshold}) → stage2-invite sent to ${candidate.email}`);
       } else {
-        // ❌ FAIL: Send rejection email (Gap 1 fix)
+        // ❌ FAIL: Send rejection email
         await sendEmailQueue.add('stage1-rejected', {
           to: candidate.email,
           subject: `Update on your application — ${job?.title || 'Your Application'}`,
@@ -50,7 +121,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
             job_title: job?.title || 'the role',
           }
         });
-        request.log.info(`[Callback] Stage 1 FAIL (score: ${score}) → rejection email sent to ${candidate.email}`);
+        request.log.info(`[Callback] Stage 1 FAIL (score: ${score} < ${threshold}) → rejection email sent to ${candidate.email}`);
       }
     }
 

@@ -2,10 +2,12 @@ import { FastifyInstance } from 'fastify';
 import { 
   submitApplicationController, listApplicationsController, 
   getApplicationController, submitAudioController, 
-  sendOTPController 
+  verifyStage2TokenController, triggerScreeningController,
+  triggerAnalysisController, getApplicationStatusController
 } from './applications.controller.js';
 import { tenantContextMiddleware } from '../../middleware/tenantContext.js';
 import { authGuard } from '../../middleware/authGuard.js';
+import { candidateSessionGuard } from '../../middleware/candidateSessionGuard.js';
 
 export async function applicationsRoutes(app: FastifyInstance) {
   // ── Public Routes (no JWT required) ──────────────────────────────────────────
@@ -20,21 +22,42 @@ export async function applicationsRoutes(app: FastifyInstance) {
     submitApplicationController
   );
 
-  // Phase 4: OTP send — rate limited to 3 per 10 minutes per IP to prevent email spam
-  app.post<{ Params: { id: string } }>(
-    '/applications/:id/otp',
+  // Phase 4: Stage 2 token verify — step 1 (no body) sends OTP, step 2 (with otp body) returns session_token
+  // Rate limited to 5 per 10 minutes per IP to prevent brute force
+  app.post<{ Params: { token: string }; Body: { otp?: string } }>(
+    '/applications/:token/verify',
     {
       preHandler: [tenantContextMiddleware],
-      config: { rateLimit: { max: 3, timeWindow: '10 minutes' } },
+      config: { rateLimit: { max: 5, timeWindow: '10 minutes' } },
     },
-    sendOTPController
+    verifyStage2TokenController
   );
 
-  // Phase 4: Audio submission — protected by OTP inside controller (no Entra ID for candidates)
-  app.post<{ Params: { id: string } }>(
-    '/applications/:id/audio',
-    { preHandler: [tenantContextMiddleware] },
+  // Phase 4: Audio submission — protected by candidateSessionGuard (API-signed JWT from verify step)
+  app.post<{ Params: { token: string } }>(
+    '/applications/:token/stage2',
+    { preHandler: [tenantContextMiddleware, candidateSessionGuard] },
     submitAudioController
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/applications/:id/status',
+    { preHandler: [tenantContextMiddleware] },
+    getApplicationStatusController
+  );
+
+  // Recruiter: manually re-trigger Stage 1 screening
+  app.post<{ Params: { id: string } }>(
+    '/applications/:id/screen',
+    { preHandler: [tenantContextMiddleware, authGuard] },
+    triggerScreeningController
+  );
+
+  // Recruiter: manually re-trigger Stage 2 analysis
+  app.post<{ Params: { id: string } }>(
+    '/applications/:id/analyze',
+    { preHandler: [tenantContextMiddleware, authGuard] },
+    triggerAnalysisController
   );
 
   // ── Recruiter Routes (JWT required) ──────────────────────────────────────────

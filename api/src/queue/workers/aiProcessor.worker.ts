@@ -20,12 +20,13 @@ export const aiProcessorWorker = new Worker(
   async (job) => {
     const { application_id, resume_blob_url, job_id, job_details } = job.data;
     screenLog.info({ application_id, job_id, attempt: job.attemptsMade + 1, total: job.opts.attempts }, 'Dispatching to AI pipeline');
-    await axios.post(`${envConfig.AI_PIPELINE_URL}/process`, {
+    await axios.post(`${envConfig.AI_PIPELINE_URL}/screen`, {
       application_id,
       resume_blob_url,
       job_id,
       job_details,
       stage: 1,
+      tenant_db_name: job.data.tenant_db_name,
     }, { timeout: 30_000 }); // 30s timeout — AI pipeline must respond within this window
     screenLog.info({ application_id, job_id: job.id }, 'Dispatched successfully');
   },
@@ -40,7 +41,7 @@ export const fullAnalysisWorker = new Worker(
   async (job) => {
     const { processing_uuid, audio_blob_url, resume_blob_url, form_responses, job_details } = job.data;
     analysisLog.info({ processing_uuid, attempt: job.attemptsMade + 1, total: job.opts.attempts }, 'Dispatching to AI pipeline');
-    await axios.post(`${envConfig.AI_PIPELINE_URL}/process`, {
+    await axios.post(`${envConfig.AI_PIPELINE_URL}/analyze`, {
       processing_uuid,
       audio_blob_url,
       resume_blob_url,

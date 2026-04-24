@@ -45,6 +45,34 @@ export async function verifyOTP(email: string, otp: string): Promise<boolean> {
 }
 
 /**
+ * Stage 2 Token Utilities
+ */
+
+/**
+ * Generates a one-time-use Stage 2 token, maps it to application_id with 7-day TTL
+ */
+export async function generateStage2Token(applicationId: string): Promise<string> {
+  const token = randomBytes(16).toString('hex');
+  // Store the mapping token -> application_id
+  await redisClient.set(`stage2_token:${token}`, applicationId, 'EX', 7 * 24 * 60 * 60); // 7 days
+  return token;
+}
+
+/**
+ * Resolves token -> application_id, but DOES NOT delete it yet (deleted after audio submission)
+ */
+export async function getApplicationByStage2Token(token: string): Promise<string | null> {
+  return await redisClient.get(`stage2_token:${token}`);
+}
+
+/**
+ * Invalidates token after successful use
+ */
+export async function invalidateStage2Token(token: string): Promise<void> {
+  await redisClient.del(`stage2_token:${token}`);
+}
+
+/**
  * PII Masking Utilities
  */
 

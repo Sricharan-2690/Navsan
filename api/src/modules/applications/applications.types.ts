@@ -18,6 +18,30 @@ export interface ApplicationInput {
   phone?: string;
   job_id: string;
   recaptcha_token: string;
+  form_data?: string; // stringified JSON from frontend multipart
+}
+
+export interface ApplicationFormData {
+  years_of_experience?: number;
+  current_role?: string;
+  highest_qualification?: string;
+  notice_period?: string;
+  earliest_start_date?: string;
+  expected_ctc?: number;
+  current_ctc?: number;
+  work_auth_status?: boolean;
+  visa_sponsorship_needed?: boolean;
+  has_relative?: boolean;
+  relative_details?: string;
+  has_non_compete?: boolean;
+  non_compete_details?: string;
+  other_conflict?: boolean;
+  other_conflict_details?: string;
+  data_processing_consent?: boolean;
+  accuracy_declaration?: boolean;
+  privacy_notice_seen?: boolean;
+  privacy_notice_seen_at?: string;
+  skills?: Array<{ skill_name: string; proficiency_level: string }>;
 }
 
 export interface AudioSubmissionInput {
@@ -36,6 +60,26 @@ export interface Application {
   stage1_score: number | null;
   submitted_at: string;
   updated_at: string;
+  years_of_experience?: number | null;
+  current_role?: string | null;
+  highest_qualification?: string | null;
+  notice_period?: string | null;
+  earliest_start_date?: string | null;
+  expected_ctc?: number | null;
+  current_ctc?: number | null;
+  work_auth_status?: boolean | null;
+  visa_sponsorship_needed?: boolean | null;
+  has_relative?: boolean | null;
+  relative_details?: string | null;
+  has_non_compete?: boolean | null;
+  non_compete_details?: string | null;
+  other_conflict?: boolean | null;
+  other_conflict_details?: string | null;
+  data_processing_consent?: boolean | null;
+  accuracy_declaration?: boolean | null;
+  privacy_notice_seen?: boolean | null;
+  privacy_notice_seen_at?: string | null;
+  skills?: Array<{ skill_name: string; proficiency_level: string }> | null;
 }
 
 export interface Stage1CallbackInput {

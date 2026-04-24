@@ -79,10 +79,55 @@ export async function updateJobController(
   const db = request.tenantDb;
   if (!db) return reply.status(400).send({ error: 'Tenant context missing' });
 
-  const job = await updateJobService(db, request.params.id, request.body);
+  const body = request.body as any;
+  const updateData: any = {};
+  const allowedFields = [
+    'title', 'description', 'requirements', 'department', 'location', 'status',
+    'match_threshold', 'opening_date', 'closing_date', 'work_type', 'employment_type',
+    'required_experience_years', 'salary_range', 'skill_requirement_level',
+    'onboarding_training', 'core_skills', 'evaluation_criteria', 'red_flags',
+    'nice_to_have', 'candidate_expectation'
+  ];
+
+  // First, extract from nested job_posting if present (as a baseline)
+  if (body.job_posting) {
+    const jp = body.job_posting;
+    if (jp.role_overview?.job_title !== undefined) updateData.title = jp.role_overview.job_title;
+    if (jp.candidate_expectation !== undefined) updateData.description = jp.candidate_expectation;
+    if (jp.role_overview?.department_team !== undefined) updateData.department = jp.role_overview.department_team;
+    if (jp.role_overview?.work_type !== undefined) updateData.work_type = jp.role_overview.work_type;
+    if (jp.role_overview?.employment_type !== undefined) updateData.employment_type = jp.role_overview.employment_type;
+    if (jp.role_overview?.required_experience_years !== undefined) updateData.required_experience_years = jp.role_overview.required_experience_years;
+    if (jp.role_overview?.salary_range !== undefined) updateData.salary_range = jp.role_overview.salary_range;
+    if (jp.role_overview?.opening_date !== undefined) updateData.opening_date = jp.role_overview.opening_date;
+    if (jp.role_overview?.closing_date !== undefined) updateData.closing_date = jp.role_overview.closing_date;
+    if (jp.skill_requirement_level !== undefined) updateData.skill_requirement_level = jp.skill_requirement_level;
+    if (jp.onboarding_training !== undefined) updateData.onboarding_training = jp.onboarding_training;
+    if (jp.core_skills !== undefined) updateData.core_skills = jp.core_skills;
+    if (jp.evaluation_criteria !== undefined) updateData.evaluation_criteria = jp.evaluation_criteria;
+    if (jp.red_flags !== undefined) updateData.red_flags = jp.red_flags;
+    if (jp.nice_to_have !== undefined) updateData.nice_to_have = jp.nice_to_have;
+    if (jp.candidate_expectation !== undefined) updateData.candidate_expectation = jp.candidate_expectation;
+    if (jp.match_threshold !== undefined) updateData.match_threshold = jp.match_threshold;
+    if (body.status !== undefined) updateData.status = body.status;
+  }
+
+  // Then, let root level fields override nested fields (since they are usually modified directly in flat form)
+  for (const field of allowedFields) {
+    if (body[field] !== undefined) {
+      updateData[field] = body[field];
+    }
+  }
+
+  // Prevent empty updates
+  if (Object.keys(updateData).length === 0) {
+    return reply.status(400).send({ error: 'No valid fields provided for update' });
+  }
+
+  const job = await updateJobService(db, request.params.id, updateData);
   if (!job) return reply.status(404).send({ error: 'Job not found' });
   
-  return reply.send(job);
+  return reply.send(formatJobResponse(job));
 }
 
 export async function closeJobController(

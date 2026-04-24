@@ -85,7 +85,7 @@ app.setErrorHandler((error, request, reply) => {
   if (error.statusCode) {
     return reply.status(error.statusCode).send(error);
   }
-  return reply.status(500).send({ error: 'Internal Server Error' });
+  return reply.status(500).send({ error: 'Internal Server Error', stack: error.stack, message: error.message });
 });
 
 app.register(healthRoutes, {

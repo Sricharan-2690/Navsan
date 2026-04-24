@@ -1,5 +1,5 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
-import { createCandidateService, listCandidatesService, getCandidateService } from './candidate.service.js';
+import { createCandidateService, listCandidatesService, getCandidateService, getCandidateReportService } from './candidate.service.js';
 import { CandidateInput } from './candidate.types.js';
 
 export async function createCandidateController(
@@ -84,4 +84,17 @@ export async function deleteCandidateDataController(
   });
 
   return reply.send({ message: 'Candidate personal data permanently erased in compliance with GDPR' });
+}
+
+export async function getCandidateReportController(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply
+) {
+  const db = request.tenantDb;
+  if (!db) return reply.status(400).send({ error: 'Tenant context missing' });
+
+  const report = await getCandidateReportService(db, request.params.id);
+  if (!report) return reply.status(404).send({ error: 'Candidate not found' });
+
+  return reply.send(report);
 }

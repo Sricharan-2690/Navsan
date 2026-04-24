@@ -7,7 +7,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // We do NOT use tenantContextMiddleware here because Super Admins operate on the Master DB
   app.post<{ Body: { name: string; subdomain: string; db_name: string; plan: string; } }>(
     '/admin/tenants', 
-    { preHandler: [authGuard] }, 
+    { preHandler: [authGuard] },  // Must be authenticated super admin
     createTenantController
   );
 }
