@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 # from src.utils.preprocessor import build_agent5_context
 
 # Temporary constants (will move to config)
-MAX_RETRIES = 1
+MAX_RETRIES = 2  # Increased from 1: allows 3 total attempts (initial + 2 retries)
 AGENT_MAX_TOKENS = 4000  # Increased for comprehensive reports
 LLM_TIMEOUT_HEAVY = 180  # 3 minutes
 
@@ -44,7 +44,7 @@ def _collect_calibration_signals(agent_outputs: Dict[str, Dict[str, Any]]) -> Li
     Extracts sandbagging/overreach signals from topic-level calibration assessments.
     
     Args:
-        agent_outputs: Dict with agent_2, agent_4, agent_5, agent_6 outputs
+        agent_outputs: Dict with agent_2_output, agent_4_output, agent_5_output, agent_6_output
     
     Returns:
         List of calibration signals with topic, direction, severity
@@ -52,13 +52,13 @@ def _collect_calibration_signals(agent_outputs: Dict[str, Dict[str, Any]]) -> Li
     Migrated from: nodes_llm.py::_collect_calibration_signals
     """
     # TODO: Implement after Agent 6 (depth_analyzer) is created
-    # This function extracts calibration signals from agent_outputs["agent_6"]["topics"]
+    # This function extracts calibration signals from agent_outputs["agent_6_output"]["topics"]
     # Each topic has a calibration_assessment with direction (sandbagging/overreach/accurate)
     
     signals = []
     
-    # Placeholder implementation
-    agent_6_output = agent_outputs.get("agent_6", {})
+    # FIXED: Use agent_6_output key (not agent_6)
+    agent_6_output = agent_outputs.get("agent_6_output", {})
     topics = agent_6_output.get("topics", [])
     
     for topic in topics:
@@ -211,11 +211,12 @@ async def run_skills_assessor(state: Dict[str, Any]) -> Dict[str, Any]:
         }
 
     # Collect upstream agent outputs
+    # CRITICAL: Keys must match what build_agent5_context() expects (agent_X_output format)
     agent_outputs = {
-        "agent_2": state.get("agent_2_output") or {},  # Consistency checker
-        "agent_4": state.get("agent_4_output") or {},  # Risk analyzer
-        "agent_5": state.get("agent_5_output") or {},  # Career progression
-        "agent_6": state.get("agent_6_output") or {},  # Depth analyzer
+        "agent_2_output": state.get("agent_2_output") or {},  # Consistency checker
+        "agent_4_output": state.get("agent_4_output") or {},  # Risk analyzer
+        "agent_5_output": state.get("agent_5_output") or {},  # Career progression
+        "agent_6_output": state.get("agent_6_output") or {},  # Depth analyzer
     }
     
     # Collect calibration signals
@@ -271,8 +272,10 @@ Agent Outputs Summary:
 {ctx}
 
 Tier 1 Results:
-- JD Match Score: {state.get("jd_match_score", 0.0)}
-- Risk Score: {state.get("risk_score", 0.0)}
+- JD Match Score: {state.get("jd_match_result", {}).get("match_score", 0.0)}
+- Risk Score: {state.get("risk_result", {}).get("risk_score", 0.0)}
+- Matched Required Skills: {state.get("jd_match_result", {}).get("matched_required", [])}
+- Missing Required Skills: {state.get("jd_match_result", {}).get("missing_required", [])}
 
 {correction_hint}
 
@@ -288,7 +291,7 @@ Return your analysis as a JSON object matching the schema in the system prompt.
                 user_prompt=human_prompt,
                 model=model,
                 max_tokens=AGENT_MAX_TOKENS,
-                temperature=0.0,
+                temperature=0.15,  # Increased from 0.0: Skills Assessor benefits from slight creativity in scoring
                 timeout=180,  # Extended timeout for Agent 5
                 max_retries=3
             )

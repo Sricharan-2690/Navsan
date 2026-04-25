@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 # from src.models.agent_result import AgentState, AgentStatus
 
 # Temporary constants (will move to config)
-MAX_RETRIES = 1
+MAX_RETRIES = 2  # Increased from 1: allows 3 total attempts (initial + 2 retries)
 AGENT_MAX_TOKENS = 1500  # Increased from 600 for detailed risk descriptions
 LLM_TIMEOUT = 120
 
@@ -444,7 +444,7 @@ Return your analysis as a JSON object matching the schema in the system prompt.
                 user_prompt=human_prompt,
                 model=model,
                 max_tokens=AGENT_MAX_TOKENS,
-                temperature=0.0,
+                temperature=0.1,  # Increased from 0.0 for slight variance while maintaining consistency
                 timeout=180,  # Extended timeout
                 max_retries=3
             )

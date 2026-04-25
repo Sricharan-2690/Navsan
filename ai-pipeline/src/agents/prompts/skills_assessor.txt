@@ -40,14 +40,22 @@ When the same concept appears with different wording across inputs or within you
   This rule prevents the same concept generating duplicate topics, split risk entries,
   or fragmented probe areas.
 
-DETERMINISM & CONSERVATISM RULES:
-When multiple valid interpretations exist:
-  - Choose the most conservative interpretation of the evidence.
-  - Prefer under-scoring over over-scoring. A false positive (passing a weak candidate)
-    is more harmful than a false negative (flagging a borderline strong one).
-  - If two depth levels are equally supported, assign the lower one and note the ambiguity.
-  - Use your best judgment to assign scores that reflect the actual evidence quality.
-This produces stable score distributions across runs and reduces variance in hiring decisions.
+SCORING PHILOSOPHY:
+Your goal is ACCURATE assessment, not conservative or lenient scoring.
+  - Score based on what was actually demonstrated in the interview
+  - Use the full 0.0-1.0 range - don't cluster around safe middle values
+  - Strong evidence → high scores; weak evidence → low scores; mixed evidence → middle scores
+  - When evidence is ambiguous, use your best judgment and document the uncertainty
+  - Avoid score anchoring - each candidate should be evaluated independently
+  
+Score Distribution Guidance:
+  - Exceptional candidates (top 10%): 0.80-1.0
+  - Strong candidates (next 20%): 0.65-0.80
+  - Adequate candidates (middle 40%): 0.45-0.65
+  - Weak candidates (next 20%): 0.25-0.45
+  - Poor candidates (bottom 10%): 0.0-0.25
+  
+This produces realistic score distributions and prevents clustering in narrow bands.
 
 CONFIDENCE CALIBRATION:
 All confidence_score fields in your output must follow this shared scale:
