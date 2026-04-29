@@ -1,0 +1,85 @@
+{
+  "resume": {
+    "name": "K Sri Charan Goud",
+    "title": "Web Developer",
+    "experience_years": 0,
+    "summary": "Web developer with strong problem-solving skills, experience in building interactive web applications, and a solid understanding of data structures, algorithms, and LLM concepts.",
+
+    "experience": [
+      {
+        "company": "Personal Projects",
+        "role": "Web Developer",
+        "duration": "N/A",
+        "details": [
+          "Built a sorting visualizer web application using HTML, CSS, and JavaScript.",
+          "Developed an AI chatbot web app integrating Google Gemini API for real-time conversations.",
+          "Created a LeetCode stats dashboard web app displaying user analytics using async data handling."
+        ]
+      }
+    ],
+
+    "skills": [
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "React.js",
+      "Bootstrap",
+      "C",
+      "C++",
+      "Python"
+    ]
+  },
+
+  "job_description": {
+    "title": "Frontend Web Developer",
+    "requirements": [
+      "Proficiency in HTML, CSS, JavaScript, and React.js",
+      "Experience building interactive and dynamic web applications",
+      "Understanding of asynchronous programming and API integration"
+    ],
+    "nice_to_have": [
+      "Knowledge of data structures and algorithms",
+      "Experience working with LLM APIs or AI-based applications"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "technical",
+    "questions": [
+      {
+        "question": "Can you explain how your sorting visualizer project works?",
+        "answer": "I built a web application using HTML, CSS, and JavaScript that visually demonstrates sorting algorithms. Users can select algorithms, adjust speed, and change input size to understand how each algorithm behaves."
+      },
+      {
+        "question": "How did you integrate the Gemini API in your AI chatbot project?",
+        "answer": "I connected the frontend with Google’s Gemini API to simulate real-time conversations, handling asynchronous data flow and updating the UI dynamically based on responses."
+      },
+      {
+        "question": "What challenges did you face while building the LeetCode stats dashboard?",
+        "answer": "Handling asynchronous data fetching and updating the DOM efficiently was a key challenge while ensuring accurate display of user statistics like submissions and difficulty breakdown."
+      },
+      {
+        "question": "What data structures and algorithms topics are you most comfortable with?",
+        "answer": "I have strong understanding of graphs, dynamic programming, and trees, and have solved over 380 problems on LeetCode covering these topics."
+      },
+      {
+        "question": "Can you explain how asynchronous JavaScript works?",
+        "answer": "Asynchronous JavaScript allows non-blocking execution using callbacks, promises, and async/await, which helps in handling API requests and updating UI without freezing the application."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Data Structures": "advanced",
+    "Algorithms": "advanced",
+    "Web Development": "intermediate",
+    "LLM Concepts": "intermediate"
+  },
+
+  "question_difficulty": {
+    "Data Structures": "medium",
+    "Algorithms": "hard",
+    "Web Development": "medium",
+    "LLM Concepts": "hard"
+  }
+}

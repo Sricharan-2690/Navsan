@@ -1,0 +1,114 @@
+{
+
+
+  "resume": {
+    "name": "Arjun Mehta",
+    "title": "Senior Backend Engineer",
+    "experience_years": 6,
+    "summary": "Backend engineer specializing in distributed systems, microservices architecture, and cloud-native applications. Proven track record of scaling systems to millions of users with strong focus on performance, reliability, and observability.",
+
+    "experience": [
+      {
+        "company": "ScaleX Technologies",
+        "role": "Senior Backend Engineer",
+        "duration": "Jan 2022 – Present",
+        "details": [
+          "Led migration from monolithic architecture to microservices serving 5M+ users",
+          "Designed Redis-based distributed caching layer reducing p99 latency from 320ms to 90ms",
+          "Implemented event-driven architecture using Kafka handling 50K events/sec",
+          "Deployed services using Kubernetes (EKS) with auto-scaling and zero-downtime deployments",
+          "Introduced observability stack (Prometheus, Grafana, OpenTelemetry) reducing MTTR by 60%",
+          "Mentored 5 junior engineers and conducted system design reviews"
+        ]
+      },
+      {
+        "company": "CloudNova",
+        "role": "Backend Engineer",
+        "duration": "Jun 2019 – Dec 2021",
+        "details": [
+          "Built REST APIs using Python (FastAPI, Django)",
+          "Designed CI/CD pipelines using GitHub Actions and Docker",
+          "Optimized PostgreSQL queries reducing response time by 35%",
+          "Worked on AWS services including ECS, S3, RDS, and Lambda"
+        ]
+      }
+    ],
+
+    "skills": [
+      "Python",
+      "FastAPI",
+      "Django",
+      "Distributed Systems",
+      "Microservices",
+      "Kafka",
+      "Redis",
+      "PostgreSQL",
+      "Docker",
+      "Kubernetes",
+      "AWS",
+      "CI/CD",
+      "Observability"
+    ]
+  },
+
+  "job_description": {
+    "title": "Senior Backend Engineer",
+    "requirements": [
+      "5+ years of backend development experience",
+      "Strong experience in Python (FastAPI or Django)",
+      "Experience with distributed systems and microservices",
+      "Experience with caching systems (Redis or Memcached)",
+      "Experience with cloud platforms (AWS/GCP)",
+      "Strong understanding of CI/CD pipelines",
+      "Experience with relational databases (PostgreSQL)",
+      "Experience with Docker and Kubernetes"
+    ],
+    "nice_to_have": [
+      "Kafka or message queue experience",
+      "Observability tools (Prometheus, Grafana, OpenTelemetry)",
+      "Team leadership experience"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "technical_backend",
+    "questions": [
+      {
+        "question": "Can you walk me through the microservices migration you led?",
+        "answer": "We migrated from a monolithic architecture to microservices by first identifying bounded contexts using domain-driven design. We started with low-risk services like authentication and gradually decomposed the system. We introduced API gateways and service discovery using Kubernetes. One major challenge was handling distributed transactions, so we adopted eventual consistency using Kafka-based event sourcing. We also ensured backward compatibility during migration by running both systems in parallel for a few weeks."
+      },
+      {
+        "question": "Explain the caching layer you designed using Redis.",
+        "answer": "We implemented a distributed caching layer using Redis to reduce database load. We used a cache-aside pattern where frequently accessed data like user sessions and product metadata were cached. We also implemented TTL strategies and cache invalidation using event-driven updates via Kafka. This reduced database load by around 40% and improved p99 latency significantly. We also handled cache stampede issues using request coalescing."
+      },
+      {
+        "question": "How did you design your system for scalability?",
+        "answer": "We used horizontal scaling with Kubernetes, where each service was independently scalable based on CPU and memory metrics. Stateless services allowed us to scale easily, while stateful components like PostgreSQL were optimized using read replicas. We also used load balancing and rate limiting to handle traffic spikes. For async workloads, we used Kafka to decouple services and improve resilience."
+      },
+      {
+        "question": "Tell me about your experience with AWS and deployment pipelines.",
+        "answer": "We used AWS EKS for Kubernetes orchestration and Docker for containerization. Our CI/CD pipeline was built using GitHub Actions, which handled testing, building Docker images, and deploying to EKS. We implemented blue-green deployments to ensure zero downtime. We also used CloudWatch and Prometheus for monitoring and alerting."
+      },
+      {
+        "question": "How do you approach leadership and mentoring?",
+        "answer": "I believe in leading by example and focusing on unblocking my team. I conduct regular code reviews, encourage design discussions, and mentor junior engineers through pair programming. I also ensure knowledge sharing through internal tech talks. My goal is to make the team self-sufficient and improve overall engineering quality."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Distributed Systems": "expert",
+    "Redis": "expert",
+    "AWS": "advanced",
+    "Team Leadership": "advanced",
+    "Microservices": "expert"
+  },
+
+  "question_difficulty": {
+    "Distributed Systems": "hard",
+    "Redis": "medium",
+    "AWS": "medium",
+    "Team Leadership": "medium",
+    "Microservices": "hard"
+  }
+}

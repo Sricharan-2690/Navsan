@@ -1,0 +1,161 @@
+{
+  "resume": {
+    "name": "Arjun Reddy Varma",
+    "title": "Senior Full Stack Software Engineer",
+    "experience_years": 8,
+    "summary": "Highly accomplished Full Stack Engineer with 8+ years of experience designing, developing, and scaling enterprise-grade web applications. Proven track record of leading cross-functional teams, optimizing system performance, and delivering high-impact solutions across fintech, e-commerce, and SaaS domains. Deep expertise in distributed systems, microservices architecture, cloud-native development, and modern frontend frameworks. Passionate about clean code, performance optimization, and mentoring junior engineers.",
+
+    "experience": [
+      {
+        "company": "TechNova Solutions Pvt Ltd",
+        "role": "Senior Software Engineer",
+        "duration": "Mar 2021 – Present",
+        "details": [
+          "Led the end-to-end development of a scalable microservices-based platform handling over 5 million daily active users, improving system performance by 42%.",
+          "Architected and implemented RESTful APIs using Node.js and Express, ensuring high availability and fault tolerance.",
+          "Optimized database queries and indexing strategies in PostgreSQL, reducing query latency by 60%.",
+          "Implemented CI/CD pipelines using Jenkins and Docker, reducing deployment time from hours to minutes.",
+          "Collaborated with product managers and UX designers to deliver user-centric features with measurable impact on engagement.",
+          "Mentored a team of 6 junior developers, improving code quality and adherence to best practices.",
+          "Integrated third-party services including payment gateways, analytics tools, and authentication providers.",
+          "Designed and enforced coding standards, improving maintainability and reducing technical debt.",
+          "Implemented caching strategies using Redis, improving API response times significantly.",
+          "Conducted code reviews and performance audits regularly."
+        ]
+      },
+      {
+        "company": "InnoWave Technologies",
+        "role": "Full Stack Developer",
+        "duration": "Jun 2018 – Feb 2021",
+        "details": [
+          "Developed dynamic web applications using React, Redux, and Node.js.",
+          "Built reusable UI components that improved development efficiency by 30%.",
+          "Designed and implemented GraphQL APIs to streamline frontend-backend communication.",
+          "Worked closely with QA teams to reduce production bugs by 25%.",
+          "Migrated legacy systems to modern architecture, improving scalability and maintainability.",
+          "Integrated OAuth-based authentication and role-based access control systems.",
+          "Improved frontend performance through code splitting and lazy loading.",
+          "Handled deployment and monitoring using AWS services like EC2, S3, and CloudWatch.",
+          "Participated in Agile ceremonies and sprint planning sessions.",
+          "Documented system architecture and workflows for internal use."
+        ]
+      },
+      {
+        "company": "CodeCraft Labs",
+        "role": "Software Engineer",
+        "duration": "Jul 2016 – May 2018",
+        "details": [
+          "Developed backend services using Java and Spring Boot.",
+          "Created responsive frontend interfaces using Angular.",
+          "Worked on bug fixing, feature enhancements, and performance tuning.",
+          "Collaborated with senior engineers to learn system design principles.",
+          "Maintained and updated legacy codebases.",
+          "Implemented logging and monitoring systems.",
+          "Assisted in database schema design and migrations.",
+          "Participated in client meetings to gather requirements.",
+          "Wrote unit and integration tests.",
+          "Improved application reliability through error handling mechanisms."
+        ]
+      }
+    ],
+
+    "skills": [
+      "JavaScript",
+      "TypeScript",
+      "Node.js",
+      "React",
+      "Angular",
+      "Vue.js",
+      "Python",
+      "Java",
+      "Spring Boot",
+      "Express.js",
+      "GraphQL",
+      "REST APIs",
+      "Microservices Architecture",
+      "Docker",
+      "Kubernetes",
+      "AWS",
+      "Azure",
+      "CI/CD",
+      "Jenkins",
+      "Git",
+      "PostgreSQL",
+      "MongoDB",
+      "Redis",
+      "System Design",
+      "Data Structures & Algorithms",
+      "Agile Methodologies",
+      "Unit Testing",
+      "Integration Testing",
+      "Performance Optimization"
+    ]
+  },
+
+  "job_description": {
+    "title": "Principal Software Engineer",
+    "requirements": [
+      "Minimum 7+ years of experience in software development",
+      "Strong expertise in distributed systems and microservices",
+      "Proficiency in JavaScript frameworks like React or Angular",
+      "Experience with backend technologies such as Node.js or Java",
+      "Hands-on experience with cloud platforms like AWS or Azure",
+      "Strong understanding of system design and scalability",
+      "Experience with CI/CD pipelines and DevOps practices",
+      "Excellent problem-solving and analytical skills",
+      "Ability to lead and mentor engineering teams",
+      "Strong communication and collaboration skills"
+    ],
+    "nice_to_have": [
+      "Experience with Kubernetes and container orchestration",
+      "Knowledge of machine learning fundamentals",
+      "Experience in fintech or high-scale systems",
+      "Open-source contributions",
+      "Familiarity with event-driven architectures"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "technical",
+    "questions": [
+      {
+        "question": "Can you explain how you would design a scalable URL shortening service?",
+        "answer": "To design a scalable URL shortening service, I would start with requirements such as high availability, low latency, and scalability. I would use a microservices architecture with separate services for URL generation, redirection, and analytics. A distributed database like Cassandra or DynamoDB would be used to store mappings. For generating short URLs, I would use Base62 encoding or a hash function with collision handling. Caching using Redis would reduce database load for frequent lookups. Load balancers would distribute traffic, and CDN could be used for faster redirection globally. I would also implement rate limiting and monitoring systems to ensure reliability."
+      },
+      {
+        "question": "How do you optimize a slow-performing API?",
+        "answer": "I start by identifying bottlenecks using profiling tools and logs. Common optimizations include reducing database queries, adding indexes, and using caching layers like Redis. I also check for inefficient algorithms and improve time complexity. Implementing pagination, lazy loading, and asynchronous processing can help. Network latency can be reduced by compressing responses and minimizing payload size. If needed, I scale horizontally using load balancers and optimize server resources."
+      },
+      {
+        "question": "Explain the difference between monolithic and microservices architecture.",
+        "answer": "Monolithic architecture is a single unified codebase where all components are tightly coupled. It is easier to develop initially but becomes hard to scale and maintain. Microservices architecture breaks the application into smaller, independent services that communicate via APIs. This improves scalability, fault isolation, and deployment flexibility, but introduces complexity in communication, monitoring, and data consistency."
+      },
+      {
+        "question": "What strategies do you use for handling high traffic systems?",
+        "answer": "I use horizontal scaling with load balancers, implement caching at multiple levels, and use CDNs for static content. I also use asynchronous processing with message queues like Kafka or RabbitMQ. Database sharding and replication help manage large datasets. Monitoring and auto-scaling ensure the system adapts to traffic changes dynamically."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Data Structures": "expert",
+    "System Design": "expert",
+    "Frontend Development": "advanced",
+    "Backend Development": "expert",
+    "Cloud Computing": "advanced",
+    "DevOps": "intermediate",
+    "Machine Learning": "beginner",
+    "Database Optimization": "advanced"
+  },
+
+  "question_difficulty": {
+    "Data Structures": "hard",
+    "System Design": "hard",
+    "Frontend Development": "medium",
+    "Backend Development": "hard",
+    "Cloud Computing": "medium",
+    "DevOps": "medium",
+    "Machine Learning": "easy",
+    "Database Optimization": "hard"
+  }
+}

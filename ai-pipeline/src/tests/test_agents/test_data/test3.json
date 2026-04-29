@@ -1,0 +1,90 @@
+{
+  "resume": {
+    "name": "Candidate Name",
+    "title": "Automation Engineer",
+    "experience_years": 4,
+    "summary": "Automation Engineer with experience in building and maintaining automated test scripts, focusing on UI and API testing with a basic understanding of CI/CD and web application testing.",
+
+    "experience": [
+      {
+        "company": "Company Name",
+        "role": "Automation Engineer",
+        "duration": "Jan 2021 – Present",
+        "details": [
+          "Developed and executed automated UI tests using Playwright and JavaScript.",
+          "Performed API testing using Postman for validating REST endpoints.",
+          "Worked with team members to execute regression and functional test cycles."
+        ]
+      },
+      {
+        "company": "Company Name",
+        "role": "QA Engineer",
+        "duration": "Jan 2019 – Dec 2020",
+        "details": [
+          "Performed manual testing for web applications and reported defects.",
+          "Created basic test cases and test scenarios for functional validation.",
+          "Assisted in maintaining existing automation test scripts."
+        ]
+      }
+    ],
+
+    "skills": [
+      "Playwright",
+      "JavaScript",
+      "API Testing"
+    ]
+  },
+
+  "job_description": {
+    "title": "Senior Automation Engineer",
+    "requirements": [
+      "7+ years of experience in software quality assurance and test automation",
+      "Expert proficiency in Playwright and TypeScript",
+      "Experience with API testing, CI/CD integration, and performance testing"
+    ],
+    "nice_to_have": [
+      "Experience with Cypress or Selenium",
+      "Familiarity with .NET/C# and Azure cloud platforms"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "technical",
+    "questions": [
+      {
+        "question": "What is your experience with Playwright?",
+        "answer": "I have used Playwright with JavaScript to create UI automation scripts for web applications, focusing on basic user flows and regression testing."
+      },
+      {
+        "question": "How do you perform API testing?",
+        "answer": "I use Postman to send requests, validate responses, and check status codes and data correctness for REST APIs."
+      },
+      {
+        "question": "Have you worked with CI/CD pipelines?",
+        "answer": "I have basic understanding of CI/CD and have observed how automated tests are triggered during build processes, though I have limited hands-on experience."
+      },
+      {
+        "question": "How do you approach manual testing?",
+        "answer": "I create test cases, execute them against application features, and log defects with clear steps to reproduce."
+      },
+      {
+        "question": "What challenges have you faced in automation?",
+        "answer": "Handling unstable selectors and synchronization issues has been challenging, which I addressed by improving locators and adding waits."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Test Automation": "intermediate",
+    "API Testing": "intermediate",
+    "Manual Testing": "advanced",
+    "CI/CD": "beginner"
+  },
+
+  "question_difficulty": {
+    "Test Automation": "medium",
+    "API Testing": "medium",
+    "Manual Testing": "easy",
+    "CI/CD": "hard"
+  }
+}
