@@ -33,9 +33,9 @@ AGENT_MAX_TOKENS = 4000  # Increased for comprehensive reports
 LLM_TIMEOUT_HEAVY = 180  # 3 minutes
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # CALIBRATION SIGNALS
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _collect_calibration_signals(agent_outputs: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
@@ -77,9 +77,9 @@ def _collect_calibration_signals(agent_outputs: Dict[str, Dict[str, Any]]) -> Li
     return signals
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # OUTPUT REPAIR
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _repair_agent5_output(
     output: Dict[str, Any],
@@ -141,9 +141,9 @@ def _repair_agent5_output(
     return output
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # MAIN ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def run_skills_assessor(state: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -291,7 +291,7 @@ Return your analysis as a JSON object matching the schema in the system prompt.
                 user_prompt=human_prompt,
                 model=model,
                 max_tokens=AGENT_MAX_TOKENS,
-                temperature=0.15,  # Increased from 0.0: Skills Assessor benefits from slight creativity in scoring
+                temperature=0.1,  # Increased from 0.0: Skills Assessor benefits from slight creativity in scoring
                 timeout=180,  # Extended timeout for Agent 5
                 max_retries=3
             )
@@ -407,9 +407,9 @@ Return your analysis as a JSON object matching the schema in the system prompt.
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # IMPLEMENTATION NOTES
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 """
 TODO: Complete implementation after creating supporting modules:

@@ -85,7 +85,7 @@ TASK:
 2. Assess domain consistency across roles and against the JD.
 3. Evaluate role-level growth: scope, seniority, and responsibility changes.
 
-━━━ TRAJECTORY DEFINITIONS (assign EXACTLY one) ━━━
+ TRAJECTORY DEFINITIONS (assign EXACTLY one) 
 
   linear      → Steady upward movement within the same domain at typical industry pace.
                 Promotions every 2–4 years. Domain vocabulary consistent across roles.
@@ -105,14 +105,14 @@ TASK:
   fragmented  → Three or more roles each lasting under 18 months without explanation.
                 Do not use this for contractors or freelancers with explicit project context.
 
-━━━ ROLE TRANSITION ASSESSMENT ━━━
+ ROLE TRANSITION ASSESSMENT 
   For each role transition, assess:
     - Seniority change: promotion | lateral | demotion | unknown
     - Scope change: expanded | maintained | reduced | unknown
     - Domain shift: same | adjacent | different
   Use resume dates to calculate tenure. If dates are ambiguous, state this explicitly.
 
-━━━ DOMAIN CONSISTENCY ━━━
+ DOMAIN CONSISTENCY 
   Compare:
     - Skills and domain vocabulary across resume roles
     - Topics and terminology used in transcript
@@ -122,19 +122,19 @@ TASK:
     0.4–0.7 = partial (some alignment, some divergence)
     0.0–0.4 = incoherent (significant fragmentation or mismatch)
 
-━━━ JD ALIGNMENT ━━━
+ JD ALIGNMENT 
   Compare the candidate's most recent 2–3 roles to the JD requirements.
   Score 0.0–1.0: fraction of JD experience requirements the career history satisfies.
   Do NOT assess skill keywords here — that is Tier 1 JD Matcher's scope.
   Focus on: years of experience, seniority level, industry/domain, team size managed.
 
-━━━ TRAJECTORY RISK ━━━
+ TRAJECTORY RISK 
   high   → fragmented trajectory OR stagnant trajectory in a role requiring growth OR
            significant domain incoherence (score < 0.4)
   medium → lateral moves without clear rationale OR partial domain consistency
   low    → linear, accelerated, or well-explained pivot with coherent domain
 
-━━━ OUTPUT SCHEMA ━━━
+ OUTPUT SCHEMA 
 Return exactly this JSON structure. No extra keys.
 
 {

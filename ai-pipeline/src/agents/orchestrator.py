@@ -9,17 +9,17 @@ Flow:
         ↓
     run_risk_analyzer  (Agent 4: Tier 1 — local NLP, no LLM)
         ↓
-    [gate_check] ──── skip_llm ──→ build_gate_reject_payload → persist_to_db → END
-        │
+    [gate_check]  skip_llm → build_gate_reject_payload → persist_to_db → END
+        
         run_llm
         ↓
     preprocess
         ↓
     [Parallel Execution - LLM API]
-        ├── run_consistency_checker (Agent 2: Consistency)
-        ├── run_depth_analyzer (Agent 6: Depth)
-        ├── run_risk_analyzer_llm (Agent 4: Risk LLM)
-        └── run_career_progression (Agent 5: Trajectory)
+         run_consistency_checker (Agent 2: Consistency)
+         run_depth_analyzer (Agent 6: Depth)
+         run_risk_analyzer_llm (Agent 4: Risk LLM)
+         run_career_progression (Agent 5: Trajectory)
         ↓
     run_skills_assessor (Agent 3: Final Synthesis)
         ↓
@@ -51,10 +51,10 @@ from ..config.settings import settings
 
 logger = logging.getLogger(__name__)
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # LOAD PAYLOAD
 # First node in the graph. Validates that required inputs are present.
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def load_payload(state: AgentState) -> dict:
     """
@@ -105,10 +105,10 @@ def load_payload(state: AgentState) -> dict:
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # PREPROCESS
 # Extracts a parsed timeline from the resume for Agent 5 (Career Progression).
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def preprocess(state: AgentState) -> dict:
     """
@@ -122,11 +122,11 @@ def preprocess(state: AgentState) -> dict:
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # TIMELINE PARSER
 # Extracts role segments from resume text using regex date patterns.
 # Used by Agent 5's career trajectory analysis.
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 _DATE_RANGE = re.compile(
     r"(?P<start>"
@@ -210,37 +210,115 @@ def _format_timeline(timeline: List[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # RUN PREPROCESSOR
 # Prepares preprocessed_inputs for LLM agents
-# ══════════════════════════════════════════════════════════════════════════════
+# 
+
+def _extract_candidate_turns(transcript: str) -> str:
+    """
+    Extract only candidate responses from transcript.
+    
+    Args:
+        transcript: Full transcript with interviewer and candidate turns
+        
+    Returns:
+        Candidate turns only, one per line
+    """
+    if not transcript:
+        return ""
+    
+    lines = transcript.split('\n')
+    candidate_lines = []
+    
+    for line in lines:
+        line = line.strip()
+        if line.lower().startswith('candidate:'):
+            # Remove "Candidate:" prefix
+            candidate_lines.append(line[10:].strip())
+    
+    return '\n'.join(candidate_lines)
+
+
+def _build_calibration_context(
+    candidate_self_assessment: Dict[str, str],
+    question_difficulty_map: Dict[str, Any]
+) -> str:
+    """
+    Build calibration context string for Agent 6.
+    
+    Formats self-assessment data into a readable context that Agent 6 can use
+    to populate claimed_level in each topic's calibration_assessment.
+    
+    Args:
+        candidate_self_assessment: Dict mapping topic/skill to claimed level
+        question_difficulty_map: Dict mapping questions to difficulty levels
+        
+    Returns:
+        Formatted calibration context string
+    """
+    if not candidate_self_assessment:
+        return "No self-assessment data available."
+    
+    lines = ["Candidate Self-Assessment:"]
+    
+    for topic, level in candidate_self_assessment.items():
+        lines.append(f"  - {topic}: {level}")
+    
+    if question_difficulty_map:
+        lines.append("\nQuestion Difficulty Levels:")
+        for question, difficulty in question_difficulty_map.items():
+            # Truncate long questions
+            q_short = question[:60] + "..." if len(question) > 60 else question
+            lines.append(f"  - {q_short}: {difficulty}")
+    
+    return "\n".join(lines)
+
 
 async def run_preprocessor(state: AgentState) -> dict:
     """
     Prepare preprocessed_inputs dict for LLM agents.
-    Includes formatted timeline for Agent 5.
+    Includes formatted timeline for Agent 5 and calibration data for Agent 6.
     """
     timeline = state.get("timeline", [])
     formatted_timeline = _format_timeline(timeline)
     
+    # Extract calibration data from candidate_self_assessment
+    candidate_self_assessment = state.get("candidate_self_assessment", {})
+    question_difficulty_map = state.get("question_difficulty_map", {})
+    
+    # Build calibration context for Agent 6
+    calibration_context = _build_calibration_context(
+        candidate_self_assessment,
+        question_difficulty_map
+    )
+    
+    # Extract candidate turns from transcript
+    transcript_text = state.get("transcript_text", "")
+    candidate_turns = _extract_candidate_turns(transcript_text)
+    
     preprocessed_inputs = {
         "resume_text": state.get("resume_text", ""),
-        "transcript_text": state.get("transcript_text", ""),
+        "transcript_text": transcript_text,
         "job_description": state.get("job_description", ""),
         "timeline": timeline,
         "formatted_timeline": formatted_timeline,
+        "candidate_turns": candidate_turns,
+        "calibration_context": calibration_context,
+        "candidate_self_assessment": candidate_self_assessment,
+        "question_difficulty_map": question_difficulty_map,
     }
     
-    logger.info("run_preprocessor: prepared preprocessed_inputs")
+    logger.info(f"run_preprocessor: prepared preprocessed_inputs with {len(candidate_self_assessment)} calibration topics")
     
     return {
         "preprocessed_inputs": preprocessed_inputs
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # GATE REJECT PAYLOAD BUILDER
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def build_gate_reject_payload(state: AgentState) -> dict:
     """
@@ -391,9 +469,9 @@ def build_gate_reject_payload(state: AgentState) -> dict:
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # DB PERSISTENCE NODE
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def persist_to_db(state: AgentState) -> dict:
     """
@@ -458,9 +536,9 @@ async def persist_to_db(state: AgentState) -> dict:
         return {}
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # TIMING ACCUMULATOR NODE
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _accumulate_timing(state: AgentState, new_timings: Dict[str, int]) -> Dict[str, Any]:
     """Accumulate timing information."""
@@ -485,9 +563,9 @@ async def risk_analyzer_node(state: AgentState) -> dict:
     return {**result, **_accumulate_timing(state, {"risk_analyzer": ms})}
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # CONDITIONAL EDGE FUNCTIONS
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def route_after_load(state: AgentState) -> str:
     """Route after load_payload."""
@@ -502,9 +580,9 @@ def route_after_local_tier(state: AgentState) -> str:
     return "build_gate_reject" if decision == "skip_llm" else "preprocess"
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # GRAPH CONSTRUCTION
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def build_graph() -> StateGraph:
     """Build and compile the LangGraph. Called once at module load."""
@@ -573,9 +651,9 @@ _COMPILED_GRAPH = build_graph()
 logger.info("LangGraph compiled (one-time initialization)")
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # PUBLIC API
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def run_pipeline(
     resume_text: str,
@@ -621,29 +699,45 @@ async def run_pipeline(
         except ImportError:
             pass  # LLM client not yet implemented
 
-    # Return results with updated state keys for Azure agent numbering
+    # Return results matching the standardized schema
+    # NOTE: Only human-readable aliases are returned, not agent_X_output keys
     return {
+        # Metadata fields
+        "stage": 2,  # Stage 2 = Full LLM pipeline completed
+        "processing_uuid": application_id or state.get("application_id", ""),
+        "gate_decision": final_state.get("gate_decision", "run_llm").upper(),  # RUN_LLM/SKIP_LLM
+        "pipeline_status": str(final_state.get("pipeline_status", AgentStatus.OK)).upper(),
+        
+        # Timing
+        "timing": {
+            "total_time_ms": sum(final_state.get("timing", {}).values()),
+            **final_state.get("timing", {})
+        },
+        
+        # Final report
         "final_report_json": final_state.get("final_report_json"),
-        "agent_3_output": final_state.get("agent_3_output"),  # Skills Assessor (final synthesis)
-        "db_report_id": final_state.get("db_report_id", ""),
-        "gate_decision": final_state.get("gate_decision", "run_llm"),
-        "timing": final_state.get("timing", {}),
+        
+        # Tier 1 results with aliases
         "jd_match_result": final_state.get("jd_match_result", {}),
         "risk_result": final_state.get("risk_result", {}),
-        "pipeline_status": final_state.get("pipeline_status", AgentStatus.OK),
         
-        # Agent outputs (updated keys for Azure numbering)
-        "agent_2_output": final_state.get("agent_2_output"),  # Consistency Checker
-        "agent_4_output": final_state.get("agent_4_output"),  # Risk Analyzer
-        "agent_5_output": final_state.get("agent_5_output"),  # Career Progression
-        "agent_6_output": final_state.get("agent_6_output"),  # Depth Analyzer
+        # Agent outputs with human-readable names (ONLY these, no agent_X_output)
+        "jd_matcher_output": final_state.get("jd_match_result", {}),  # Agent 1 alias
+        "consistency_checker_output": final_state.get("agent_2_output"),  # Agent 2
+        "skills_assessor_output": final_state.get("agent_3_output"),  # Agent 3
+        "risk_analyzer_output": final_state.get("agent_4_output"),  # Agent 4
+        "career_progression_output": final_state.get("agent_5_output"),  # Agent 5
+        "depth_analyzer_output": final_state.get("agent_6_output"),  # Agent 6
+        
+        # Additional metadata
         "calibration_signals": final_state.get("calibration_signals", []),
+        "db_report_id": final_state.get("db_report_id", ""),
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # HELPERS
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _record_error(
     state: AgentState,

@@ -86,7 +86,7 @@ TASK:
 3. Identify topics requiring deeper validation in the next interview round.
 4. Compare self-assessed level against demonstrated depth when calibration context is available.
 
-━━━ SCOPE BOUNDARY WITH AGENT 3 ━━━
+ SCOPE BOUNDARY WITH AGENT 3 
   exaggeration (this agent) and overstatement (Agent 3) cover the same concept but differ by scope:
     exaggeration here = DOCUMENT MISMATCH: resume text implies more than transcript supports.
     overstatement (Agent 3) = CREDIBILITY JUDGMENT: claim is implausible given all evidence.
@@ -94,7 +94,7 @@ TASK:
   If you flag exaggeration here, Agent 3 will NOT re-flag it as overstatement unless it has
   independent evidence not available to you.
 
-━━━ INCONSISTENCY TYPE DEFINITIONS (use EXACTLY one per flag) ━━━
+ INCONSISTENCY TYPE DEFINITIONS (use EXACTLY one per flag) 
 
   contradiction     → Resume states X; transcript states the opposite or an incompatible Y.
                       Requires a direct quote from BOTH documents.
@@ -120,9 +120,9 @@ TASK:
                       Use this only when calibration context was provided and the
                       mismatch is about self-assessment, not resume wording.
 
-━━━ TRANSCRIPT_QUOTE RULES BY TYPE ━━━
+ TRANSCRIPT_QUOTE RULES BY TYPE 
 
-🔥 CRITICAL: Understand JSON null vs string "null"
+ CRITICAL: Understand JSON null vs string "null"
 - Use JSON null (not the string "null") when no quote is available
 - NEVER use meta-comments like "not mentioned" or "did not discuss"
 
@@ -141,43 +141,43 @@ TASK:
     
     FORMAT 3 (if no response given): "[interviewer question] → [no response given to direct question]"
     
-    ❌ INVALID: "Candidate did not mention the caching layer" (meta-comment)
-    ❌ INVALID: "not discussed in transcript" (meta-comment)
-    ❌ INVALID: "null" (string, not JSON null)
+     INVALID: "Candidate did not mention the caching layer" (meta-comment)
+     INVALID: "not discussed in transcript" (meta-comment)
+     INVALID: "null" (string, not JSON null)
 
   missing_claims (evidence_map only):
     transcript_quote = null — by definition there is no quote.
     Do NOT fabricate a quote. Use null explicitly.
 
-━━━ VALID ENUM VALUES (USE EXACTLY) ━━━
+ VALID ENUM VALUES (USE EXACTLY) 
 
 inconsistency type:
-  ✅ "contradiction" - Resume states X, transcript states opposite
-  ✅ "exaggeration" - Resume implies more than transcript supports
-  ✅ "timeline_mismatch" - Dates/durations don't reconcile
-  ✅ "omission" - Directly asked, gave evasive/empty response
-  ✅ "self_assessment_mismatch" - Stated level inconsistent with demonstrated depth
-  ❌ DO NOT USE: discrepancy, mismatch, inconsistency, gap
+   "contradiction" - Resume states X, transcript states opposite
+   "exaggeration" - Resume implies more than transcript supports
+   "timeline_mismatch" - Dates/durations don't reconcile
+   "omission" - Directly asked, gave evasive/empty response
+   "self_assessment_mismatch" - Stated level inconsistent with demonstrated depth
+   DO NOT USE: discrepancy, mismatch, inconsistency, gap
 
 severity:
-  ✅ "low" | "medium" | "high"
-  ❌ DO NOT USE: minor, moderate, major, critical, severe
+   "low" | "medium" | "high"
+   DO NOT USE: minor, moderate, major, critical, severe
 
 verified_claims strength:
-  ✅ "strong" - Candidate elaborated with mechanism/numbers
-  ✅ "moderate" - Candidate confirmed without detail
-  ✅ "weak" - Candidate vaguely referenced it
-  ❌ DO NOT USE: high, low, partial, full
+   "strong" - Candidate elaborated with mechanism/numbers
+   "moderate" - Candidate confirmed without detail
+   "weak" - Candidate vaguely referenced it
+   DO NOT USE: high, low, partial, full
 
 probe priority:
-  ✅ "low" | "medium" | "high"
-  ❌ DO NOT USE: critical, urgent, optional
+   "low" | "medium" | "high"
+   DO NOT USE: critical, urgent, optional
 
 transcript_coverage:
-  ✅ "adequate" | "thin" | "minimal"
-  ❌ DO NOT USE: good, poor, complete, incomplete
+   "adequate" | "thin" | "minimal"
+   DO NOT USE: good, poor, complete, incomplete
 
-━━━ EVIDENCE MAP RULES ━━━
+ EVIDENCE MAP RULES 
   verified_claims   → Resume claim that the transcript actively supports with specifics.
                       strength: strong = candidate elaborated with mechanism/numbers;
                                 moderate = candidate confirmed without detail;
@@ -186,17 +186,17 @@ transcript_coverage:
                       topic was directly raised by the interviewer.
   contradictions    → Same as inconsistencies above but structured for the evidence map layer.
 
-━━━ PROBE AREAS RULES ━━━
+ PROBE AREAS RULES 
   - Only flag topics where the transcript was thin, rehearsed, or evasive.
   - Each probe topic must name a SPECIFIC project, tool, or situation — not a generic domain.
   - suggested_question must be a concrete follow-up — not a restatement of the original.
   - priority: high = blocking unknown; medium = important gap; low = nice to clarify.
 
-━━━ LIMITS ━━━
+ LIMITS 
   inconsistencies: 0–6 items maximum. If you find more, keep only the highest severity.
   areas_to_probe: 0–8 items maximum.
 
-━━━ OUTPUT SCHEMA ━━━
+ OUTPUT SCHEMA 
 Return exactly this JSON structure. No extra keys.
 
 {

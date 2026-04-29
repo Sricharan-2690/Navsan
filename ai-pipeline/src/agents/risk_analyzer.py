@@ -42,9 +42,9 @@ AGENT_MAX_TOKENS = 1500  # Increased from 600 for detailed risk descriptions
 LLM_TIMEOUT = 120
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # TIER 1: RISK DETECTION LEXICONS
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 # Buzzwords that signal potential overstatement when used heavily
 _BUZZWORDS = {
@@ -87,9 +87,9 @@ _IMPACT_VERBS = re.compile(
 _HAS_METRIC = re.compile(r"\d+[%xX]?|\d+\s*(ms|seconds?|hours?|users?|requests?|million|billion|k\b)")
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # TIER 1: DETECTION FUNCTIONS
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _detect_buzzword_density(text: str) -> Tuple[float, List[str]]:
     """Returns (density_ratio, list_of_found_buzzwords)."""
@@ -157,9 +157,9 @@ def _detect_tenure_risk(resume_text: str) -> Tuple[bool, str]:
     return False, ""
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # TIER 1: MAIN ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def run_risk_tier1(state: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -289,9 +289,9 @@ async def run_risk_tier1(state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # LLM: VALIDATION
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _validate_risk_analyzer_output(output: Dict[str, Any]) -> Tuple[bool, str]:
     """
@@ -333,9 +333,9 @@ def _validate_risk_analyzer_output(output: Dict[str, Any]) -> Tuple[bool, str]:
     return False, "Fix these issues:\n" + "\n".join(f"- {i}" for i in issues)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # LLM: MAIN ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def run_risk_llm_analysis(state: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -524,9 +524,9 @@ Return your analysis as a JSON object matching the schema in the system prompt.
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # COMBINED: MAIN ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def run_risk_analyzer(state: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -569,9 +569,9 @@ async def run_risk_analyzer(state: Dict[str, Any]) -> Dict[str, Any]:
         return tier1_result
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # IMPLEMENTATION NOTES
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 """
 TODO: Complete implementation after creating supporting modules:
@@ -611,10 +611,10 @@ CLAIM DENSITY LABELS:
 """
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # GATE EVALUATION
 # Decides whether to proceed to LLM agents or skip them
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 # Gate thresholds
 GATE_CLEAR_REJECT_THRESHOLD = 0.30  # JD match below this → reject without LLM

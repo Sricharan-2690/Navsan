@@ -21,10 +21,10 @@ from typing import Any, Dict, List, Tuple, Optional
 logger = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # LAZY MODEL LOADING
 # sentence-transformers and spaCy are heavy; load once on first call.
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 _sbert_model = None
 _nlp = None
@@ -59,9 +59,9 @@ def _get_nlp():
     return _nlp
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # SKILL EXTRACTION
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 # Curated skill lexicon — technology terms that spaCy NER misses.
 _SKILL_LEXICON: set[str] = {
@@ -186,9 +186,9 @@ def _extract_jd_requirements(jd_text: str) -> Tuple[List[str], List[str]]:
     return (required_skills, optional_skills)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # SEMANTIC SIMILARITY
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _cosine_similarity(a, b) -> float:
     """Compute cosine similarity between two numpy vectors."""
@@ -240,9 +240,9 @@ def _compute_semantic_similarity(
     return resume_sim, transcript_sim, combined
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # SKILL GAP ANALYSIS
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _match_skills(
     candidate_skills: List[str],
@@ -273,9 +273,9 @@ def _match_skills(
     return matched, missing, coverage
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # MAIN ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def run_jd_matcher(state: Dict[str, Any]) -> Dict[str, Any]:
     """

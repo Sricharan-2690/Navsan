@@ -35,9 +35,9 @@ AGENT_MAX_TOKENS = 4000  # Increased from 1800 - Haiku is verbose with calibrati
 LLM_TIMEOUT = 120
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # VALIDATION
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _validate_depth_analyzer_output(output: Dict[str, Any], expected_topics: List[str]) -> Tuple[bool, str]:
     """
@@ -124,9 +124,9 @@ def _validate_depth_analyzer_output(output: Dict[str, Any], expected_topics: Lis
     return False, "Fix these issues:\n" + "\n".join(f"- {i}" for i in issues)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # REPAIR LOGIC (CRITICAL: Contains overall_depth fix)
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _safe_score(value: Any, default: float = 0.0) -> float:
     """Safely convert value to float, return default if invalid."""
@@ -173,20 +173,23 @@ def _make_fallback_topic(name: str) -> Dict[str, Any]:
 def _repair_depth_analyzer_output(
     output: Dict[str, Any], 
     expected_topics: List[str], 
-    minor_repairs_only: bool = False
+    minor_repairs_only: bool = False,
+    candidate_self_assessment: Optional[Dict[str, str]] = None
 ) -> Dict[str, Any]:
     """
     Repair Depth Analyzer output by backfilling missing topics and normalizing values.
     
     CRITICAL: Contains the overall_depth fix that excludes insufficient_signal topics.
+    Also populates claimed_level from candidate_self_assessment data.
     
     Args:
         output: Raw agent output
         expected_topics: List of topics that should be analyzed
         minor_repairs_only: If True, only fix null values. If False, backfill missing topics.
+        candidate_self_assessment: Dict mapping topics to claimed skill levels
     
     Returns:
-        Repaired output with correct overall_depth calculation
+        Repaired output with correct overall_depth calculation and calibration data
     
     Migrated from: nodes_llm.py::_repair_agent2_output
     """
@@ -215,6 +218,26 @@ def _repair_depth_analyzer_output(
         if not topics:
             topics.append(_make_fallback_topic("General Discussion"))
             repairs_made.append("no topics found, added fallback 'General Discussion'")
+    
+    # Populate claimed_level from candidate_self_assessment
+    if candidate_self_assessment:
+        for topic in topics:
+            topic_name = topic.get("name", "")
+            cal = topic.get("calibration_assessment", {})
+            
+            # Try exact match first, then case-insensitive
+            claimed_level = candidate_self_assessment.get(topic_name)
+            if not claimed_level:
+                # Try case-insensitive match
+                for key, value in candidate_self_assessment.items():
+                    if key.lower() == topic_name.lower():
+                        claimed_level = value
+                        break
+            
+            # Set claimed_level if found
+            if claimed_level and cal.get("claimed_level") is None:
+                cal["claimed_level"] = claimed_level
+                repairs_made.append(f"populated claimed_level='{claimed_level}' for topic '{topic_name}'")
     
     # Normalize null values and invalid enum values
     # Track separately: critical fixes (required fields) vs acceptable nulls (optional fields)
@@ -323,7 +346,7 @@ def _repair_depth_analyzer_output(
     
     repaired["topics"] = topics
     
-    # 🔥 CRITICAL FIX: Compute overall_depth excluding insufficient_signal topics
+    #  CRITICAL FIX: Compute overall_depth excluding insufficient_signal topics
     # This prevents penalizing candidates for topics not discussed in the interview
     if topics:
         CONFIDENCE_THRESHOLD = 0.4
@@ -332,7 +355,7 @@ def _repair_depth_analyzer_output(
         high_conf_topics = [
             t for t in topics 
             if _safe_score(t.get("confidence_score"), 0.0) >= CONFIDENCE_THRESHOLD
-            and t.get("depth_level") != "insufficient_signal"  # 🔥 CRITICAL: Exclude undiscussed topics
+            and t.get("depth_level") != "insufficient_signal"  #  CRITICAL: Exclude undiscussed topics
         ]
         
         if high_conf_topics:
@@ -401,9 +424,9 @@ def _repair_depth_analyzer_output(
     return repaired
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # MAIN ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def run_depth_analyzer(state: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -534,7 +557,13 @@ Return your analysis as a JSON object matching the schema in the system prompt.
             
             # Repair and normalize output (includes overall_depth fix)
             from ..utils.validation import validate_depth_output
-            parsed = _repair_depth_analyzer_output(parsed, expected_topics, minor_repairs_only=False)
+            candidate_self_assessment = inputs.get("candidate_self_assessment", {})
+            parsed = _repair_depth_analyzer_output(
+                parsed, 
+                expected_topics, 
+                minor_repairs_only=False,
+                candidate_self_assessment=candidate_self_assessment
+            )
             
             # Validate output
             passed, hint = validate_depth_output(parsed)
@@ -611,7 +640,13 @@ Return your analysis as a JSON object matching the schema in the system prompt.
     }
     
     # Apply repair logic to ensure overall_depth is calculated correctly
-    degraded = _repair_depth_analyzer_output(degraded, expected_topics, minor_repairs_only=True)
+    candidate_self_assessment = inputs.get("candidate_self_assessment", {})
+    degraded = _repair_depth_analyzer_output(
+        degraded, 
+        expected_topics, 
+        minor_repairs_only=True,
+        candidate_self_assessment=candidate_self_assessment
+    )
     
     degraded_metadata = {
         "provider": "anthropic",
@@ -631,9 +666,9 @@ Return your analysis as a JSON object matching the schema in the system prompt.
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # IMPLEMENTATION NOTES
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 """
 TODO: Complete implementation after creating supporting modules:

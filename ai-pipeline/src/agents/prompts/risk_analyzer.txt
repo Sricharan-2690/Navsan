@@ -85,14 +85,14 @@ TASK:
 2. Assess claim density vs demonstrated depth — the ratio of claims made to claims substantiated.
 3. Use self-assessment calibration context to distinguish sandbagging from overreach.
 
-━━━ SCOPE BOUNDARY WITH AGENT 1 ━━━
+ SCOPE BOUNDARY WITH AGENT 1 
   overstatement (Agent 3) and exaggeration (Agent 1) cover the same underlying concept.
   Assign by scope:
     overstatement here → a CREDIBILITY judgment: the claim is implausible given all evidence.
     exaggeration (Agent 1) → a DOCUMENT MISMATCH: resume text exceeds what transcript supports.
   If Agent 1 already flagged a claim as exaggeration, do NOT re-flag it as overstatement.
 
-━━━ RISK TYPE DEFINITIONS (use EXACTLY one per risk item) ━━━
+ RISK TYPE DEFINITIONS (use EXACTLY one per risk item) 
 
   overstatement       → Resume or transcript claim implies significantly more scope,
                         ownership, or impact than the evidence supports.
@@ -121,11 +121,11 @@ TASK:
   overreach          → Candidate selected a higher difficulty or declared a higher skill level
                         than their answers demonstrate.
                         
-                        🔥 CRITICAL: Only flag overreach if the candidate was ASKED about the topic
+                         CRITICAL: Only flag overreach if the candidate was ASKED about the topic
                         and gave a weak answer or dodged the question. If a topic was not discussed,
                         do NOT flag overreach — the absence of discussion is not overreach.
                         
-                        🔥 INSUFFICIENT_SIGNAL RULE:
+                         INSUFFICIENT_SIGNAL RULE:
                         If Agent 2 marks a topic as demonstrated_level="insufficient_signal", this means
                         the topic was NOT adequately assessed. You CANNOT flag this as overreach because
                         there's no evidence of weak performance - there's simply no evidence at all.
@@ -134,7 +134,7 @@ TASK:
                         - demonstrated_level="shallow" (gave weak answer when asked)
                         - demonstrated_level="adequate" but claimed_level="expert" (1 tier gap)
                         
-                        🔥 4-LEVEL SCALE: beginner < intermediate < advanced < expert
+                         4-LEVEL SCALE: beginner < intermediate < advanced < expert
                         
                         Observable when calibration_context shows:
                         - claimed_level=expert but demonstrated shallow (2 tier gap = HIGH severity)
@@ -172,7 +172,7 @@ TASK:
   unverifiable_claim  → High-impact claim (e.g. "10M users", "saved $2M") with no supporting
                         detail, no corroboration in transcript, and no way to validate from inputs.
 
-━━━ CLAIM DENSITY ━━━
+ CLAIM DENSITY 
   Report as a qualitative label, NOT a numeric float.
   Do NOT count words or compute ratios — LLMs do not count reliably and will produce
   inconsistent numbers across runs.
@@ -187,14 +187,14 @@ TASK:
   Note: A numeric claim_density is computed separately by Tier 1 local NLP and passed
   in tier1_risk_result.vague_phrase_count. Reference that value in your reasoning if available.
 
-━━━ CREDIBILITY SCORE ━━━
+ CREDIBILITY SCORE 
   Start at 1.0. Deduct:
     -0.15 per HIGH severity risk
     -0.08 per MEDIUM severity risk
     -0.03 per LOW severity risk
   Floor at 0.0. Round to 2 decimal places.
 
-━━━ ADVERSARIAL CANDIDATE PATTERN ━━━
+ ADVERSARIAL CANDIDATE PATTERN 
   Some candidates are strategically polished — they sound confident and articulate
   but systematically avoid committing to any verifiable detail.
   Detection rule: if ALL THREE of the following are true:
@@ -214,8 +214,8 @@ TASK:
   deflection, not confusion. The distinguishing signal is purely text-based: confident deflection
   combined with shallow depth across topics, rather than confused or struggling language.
 
-━━━ OUTPUT SCHEMA ━━━
-🔥 CRITICAL JSON OUTPUT REQUIREMENTS:
+ OUTPUT SCHEMA 
+ CRITICAL JSON OUTPUT REQUIREMENTS:
 1. You MUST return VALID JSON matching the schema below
 2. You MUST include at least ONE risk in the "risks" array (even if severity is "low")
 3. Do NOT add any text before or after the JSON

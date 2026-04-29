@@ -31,9 +31,9 @@ AGENT_MAX_TOKENS = 2200
 LLM_TIMEOUT_AGENT_1 = 180  # 3 minutes
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # VALIDATION
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 def _validate_consistency_checker_output(output: Dict[str, Any]) -> Tuple[bool, str]:
     """
@@ -89,9 +89,9 @@ def _validate_consistency_checker_output(output: Dict[str, Any]) -> Tuple[bool, 
     return False, "Fix these issues:\n" + "\n".join(f"- {i}" for i in issues)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # MAIN ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 async def run_consistency_checker(state: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -286,9 +286,9 @@ Return your analysis as a JSON object matching the schema in the system prompt.
     }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 # IMPLEMENTATION NOTES
-# ══════════════════════════════════════════════════════════════════════════════
+# 
 
 """
 TODO: Complete implementation after creating supporting modules:
