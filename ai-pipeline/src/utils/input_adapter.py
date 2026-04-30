@@ -78,11 +78,17 @@ def adapt_stage2_input(payload: Dict[str, Any]) -> Dict[str, Any]:
     # Build transcript text from transcript questions
     transcript_text = _build_transcript_from_questions(payload.get("transcript", {}))
     
-    # Extract self-assessment from formData (if available)
-    candidate_self_assessment = _extract_self_assessment(payload.get("formData", {}))
+    # Extract self-assessment from formData OR nonSensitiveData (if available)
+    candidate_self_assessment = _extract_self_assessment(
+        payload.get("formData", {}),
+        payload.get("nonSensitiveData", {})
+    )
     
-    # Build question difficulty map
-    question_difficulty_map = _build_difficulty_map(payload.get("transcript", {}))
+    # Build question difficulty map from transcript OR nonSensitiveData
+    question_difficulty_map = _build_difficulty_map(
+        payload.get("transcript", {}),
+        payload.get("nonSensitiveData", {})
+    )
     
     # Return adapted format
     adapted = {
@@ -110,14 +116,23 @@ def adapt_stage2_input(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 def _build_resume_from_nonsensitive(non_sensitive: Dict[str, Any]) -> str:
     """
-    Build resume text from nonSensitiveData structure.
+    Build resume text from nonSensitiveData structure (Stage 1 output format).
     
     Structure:
     {
         "summary": "...",
-        "skills": ["Node.js", "PostgreSQL"],
+        "skills": {
+            "primary": ["Python", "AWS"],
+            "secondary": ["Docker", "CI/CD"]
+        },
         "experience": [
-            {"role": "SDE", "company": "TechCorp", "duration": "2 years"}
+            {
+                "title": "Senior Engineer",
+                "company": "TechCorp",
+                "start": "2022-03",
+                "end": "Present",
+                "highlights": ["Led migration...", "Reduced latency..."]
+            }
         ],
         "projects": [...],
         "education": [...],
@@ -133,26 +148,48 @@ def _build_resume_from_nonsensitive(non_sensitive: Dict[str, Any]) -> str:
         lines.append(summary)
         lines.append("")
     
-    # Skills
+    # Skills - Handle both dict format (Stage 1) and list format (legacy)
     skills = non_sensitive.get("skills", [])
     if skills:
         lines.append("SKILLS")
-        lines.append(", ".join(skills))
+        if isinstance(skills, dict):
+            # Stage 1 format: {"primary": [...], "secondary": [...]}
+            all_skills = []
+            all_skills.extend(skills.get("primary", []))
+            all_skills.extend(skills.get("secondary", []))
+            lines.append(", ".join(all_skills))
+        elif isinstance(skills, list):
+            # Legacy flat list format
+            lines.append(", ".join(skills))
         lines.append("")
     
-    # Experience
+    # Experience - Handle both Stage 1 format (title/start/end/highlights) and legacy format (role/duration/description)
     experience = non_sensitive.get("experience", [])
     if experience:
         lines.append("WORK EXPERIENCE")
         for exp in experience:
-            role = exp.get("role", "")
+            # Stage 1 format uses "title", legacy uses "role"
+            title = exp.get("title") or exp.get("role", "")
             company = exp.get("company", "")
-            duration = exp.get("duration", "")
-            description = exp.get("description", "")
             
-            lines.append(f"{role} at {company} ({duration})")
-            if description:
-                lines.append(description)
+            # Stage 1 format uses "start"/"end", legacy uses "duration"
+            if "start" in exp and "end" in exp:
+                duration = f"{exp['start']} to {exp['end']}"
+            else:
+                duration = exp.get("duration", "")
+            
+            lines.append(f"{title} at {company} ({duration})")
+            
+            # Stage 1 format uses "highlights" array, legacy uses "description" string
+            highlights = exp.get("highlights", [])
+            if highlights:
+                for highlight in highlights:
+                    lines.append(f"  • {highlight}")
+            else:
+                description = exp.get("description", "")
+                if description:
+                    lines.append(f"  {description}")
+            
             lines.append("")
     
     # Projects
@@ -220,25 +257,43 @@ def _build_transcript_from_questions(transcript: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _extract_self_assessment(form_data: Dict[str, Any]) -> Dict[str, str]:
+def _extract_self_assessment(form_data: Dict[str, Any], non_sensitive: Dict[str, Any]) -> Dict[str, str]:
     """
-    Extract self-assessment from formData.
+    Extract self-assessment from formData or nonSensitiveData.
     
-    This is a placeholder - actual self-assessment structure depends on
-    what's available in formData.
+    Can be in either:
+    - formData.self_assessment
+    - nonSensitiveData.self_assessment (added by test code or frontend)
     """
-    # For now, return empty dict
-    # TODO: Map formData fields to self-assessment structure if available
+    # Check formData first
+    if "self_assessment" in form_data:
+        return form_data.get("self_assessment", {})
+    
+    # Check nonSensitiveData second
+    if "self_assessment" in non_sensitive:
+        return non_sensitive.get("self_assessment", {})
+    
+    # Otherwise return empty dict
     return {}
 
 
-def _build_difficulty_map(transcript: Dict[str, Any]) -> Dict[str, Any]:
+def _build_difficulty_map(transcript: Dict[str, Any], non_sensitive: Dict[str, Any] = None) -> Dict[str, Any]:
     """
-    Build question difficulty map from transcript.
+    Build question difficulty map from transcript or nonSensitiveData.
     
-    Maps question text to difficulty level.
+    Can extract from:
+    1. transcript.questions[].difficulty (maps question text to difficulty)
+    2. nonSensitiveData.question_difficulty (direct topic -> difficulty mapping)
+    
+    Priority: nonSensitiveData.question_difficulty > transcript.questions[].difficulty
     """
     difficulty_map = {}
+    
+    # First, try to get from nonSensitiveData (direct topic mapping)
+    if non_sensitive and "question_difficulty" in non_sensitive:
+        return non_sensitive.get("question_difficulty", {})
+    
+    # Otherwise, build from transcript questions
     questions = transcript.get("questions", [])
     
     for qa in questions:

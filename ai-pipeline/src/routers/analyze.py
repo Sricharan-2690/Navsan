@@ -68,6 +68,7 @@ async def analyze_candidate(request: AnalyzeRequest, background_tasks: Backgroun
         202 Accepted with processing status
     """
     logger.info(f"Received Stage 2 analysis request (UUID: {request.processingUuid})")
+    logger.debug(f"Request payload keys: {list(request.dict().keys())}")
     
     try:
         # Validate Stage 2 input
@@ -75,6 +76,7 @@ async def analyze_candidate(request: AnalyzeRequest, background_tasks: Backgroun
         
         is_valid, error_msg = validate_stage2_input(request.dict())
         if not is_valid:
+            logger.error(f"Stage 2 validation failed: {error_msg}")
             raise HTTPException(status_code=400, detail=error_msg)
         
         # Import task manager

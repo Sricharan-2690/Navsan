@@ -16,6 +16,20 @@ from ..config.settings import settings
 logger = logging.getLogger(__name__)
 
 
+class PermanentCallbackError(Exception):
+    """
+    Exception for permanent callback errors that should not be retried.
+    
+    Examples:
+    - 400 Bad Request (malformed payload)
+    - 401 Unauthorized (wrong secret)
+    - 404 Not Found (wrong endpoint)
+    - 409 Conflict (duplicate key)
+    - 500 with duplicate key constraint violation
+    """
+    pass
+
+
 class CallbackClient:
     """
     HTTP client for sending callbacks to the API service.
