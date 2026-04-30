@@ -1,0 +1,149 @@
+"""
+Processing Service for AI Pipeline
+
+Handles the actual AI processing logic for screening and analysis tasks.
+Integrates with the existing orchestrator and agents.
+"""
+import logging
+from typing import Dict, Any
+import time
+
+logger = logging.getLogger(__name__)
+
+
+async def process_screening(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Process a screening request (Stage 1).
+    
+    Runs Tier 1 agents (JD Matcher, Risk Analyzer) for gate decision.
+    
+    Args:
+        payload: Screening request payload
+        
+    Returns:
+        Screening result with gate decision
+    """
+    start_time = time.time()
+    
+    try:
+        logger.info(f"Starting screening for application {payload.get('application_id')}")
+        
+        # Import orchestrator
+        from ..agents.orchestrator import run_pipeline
+        
+        # Prepare state for Tier 1 only
+        state = {
+            "application_id": payload["application_id"],
+            "resume": {"text": payload["resume_text"]},
+            "job_description": payload["job_description"],
+            "transcript": {"text": ""},  # Empty for screening
+            "candidate_id": payload.get("candidate_id"),
+            "tier1_only": True  # Flag to run only Tier 1 agents
+        }
+        
+        # Run pipeline (Tier 1 only)
+        result = await run_pipeline(state)
+        
+        # Extract gate decision
+        gate_decision = result.get("gate_decision", "skip_llm")
+        jd_match = result.get("jd_match_result", {})
+        risk_result = result.get("risk_result", {})
+        
+        # Map to expected response format
+        response = {
+            "application_id": payload["application_id"],
+            "gate_decision": "proceed" if gate_decision == "run_llm" else "reject",
+            "gate_reason": _get_gate_reason(gate_decision, jd_match, risk_result),
+            "match_score": jd_match.get("match_score", 0.0),
+            "risk_score": risk_result.get("risk_score", 0.0),
+            "matched_skills": jd_match.get("matched_required", []),
+            "missing_skills": jd_match.get("missing_required", []),
+            "processing_time_ms": int((time.time() - start_time) * 1000)
+        }
+        
+        logger.info(f"Screening completed for {payload['application_id']}: {response['gate_decision']}")
+        return response
+        
+    except Exception as e:
+        logger.error(f"Screening failed for {payload.get('application_id')}: {e}")
+        raise
+
+
+async def process_analysis(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Process a full analysis request (Stage 2).
+    
+    Runs all 6 agents for comprehensive evaluation.
+    Uses the input adapter to convert Stage 2 format to internal format.
+    
+    Args:
+        payload: Stage 2 analysis request payload
+        
+    Returns:
+        Analysis result with final recommendation in Stage 2 output format
+    """
+    start_time = time.time()
+    
+    try:
+        processing_uuid = payload.get("processingUuid", "")
+        logger.info(f"Starting Stage 2 analysis for processing_uuid={processing_uuid}")
+        
+        # Import input adapter
+        from ..utils.input_adapter import adapt_stage2_input
+        
+        # Convert Stage 2 input to internal format
+        adapted_input = adapt_stage2_input(payload)
+        
+        # Import orchestrator
+        from ..agents.orchestrator import run_pipeline
+        
+        # Run full pipeline
+        result = await run_pipeline(
+            resume_text=adapted_input["resume_text"],
+            transcript_text=adapted_input["transcript_text"],
+            job_description=adapted_input["job_description"],
+            application_id=adapted_input["processing_uuid"],
+            candidate_self_assessment=adapted_input.get("candidate_self_assessment"),
+            question_difficulty_map=adapted_input.get("question_difficulty_map")
+        )
+        
+        # Result already has the Stage 2 output format with aliases
+        # Just add callback metadata
+        result["callback_url"] = adapted_input.get("callback_url", "")
+        result["tenant_id"] = adapted_input.get("tenant_id", "")
+        result["job_id"] = adapted_input.get("job_id", "")
+        
+        logger.info(
+            f"Stage 2 analysis completed for {processing_uuid}: "
+            f"decision={result.get('gate_decision')}, "
+            f"status={result.get('pipeline_status')}"
+        )
+        
+        return result
+        
+    except Exception as e:
+        logger.error(f"Stage 2 analysis failed for {payload.get('processingUuid')}: {e}")
+        raise
+
+
+def _get_gate_reason(gate_decision: str, jd_match: Dict[str, Any], risk_result: Dict[str, Any]) -> str:
+    """Generate human-readable gate decision reason."""
+    if gate_decision == "run_llm":
+        return "Candidate meets initial screening criteria"
+    
+    match_score = jd_match.get("match_score", 0.0)
+    risk_score = risk_result.get("risk_score", 0.0)
+    missing_skills = jd_match.get("missing_required", [])
+    
+    reasons = []
+    
+    if match_score < 0.55:
+        reasons.append(f"Low skill match score ({match_score:.2f})")
+    
+    if risk_score > 0.15:
+        reasons.append(f"High risk score ({risk_score:.2f})")
+    
+    if missing_skills:
+        reasons.append(f"Missing critical skills: {', '.join(missing_skills[:3])}")
+    
+    return "; ".join(reasons) if reasons else "Does not meet screening criteria"

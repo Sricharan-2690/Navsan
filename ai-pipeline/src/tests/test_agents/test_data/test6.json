@@ -1,0 +1,131 @@
+{
+  "resume": {
+    "name": "Candidate Name",
+    "title": "Senior Full Stack Developer",
+    "experience_years": 10,
+    "summary": "Senior Full Stack Developer with 10 years of experience designing and delivering scalable, secure, and high-performance web applications using React.js, Next.js, TypeScript, and .NET Core/.NET 6+. Expert in microservices architecture, RESTful API design, cloud-native systems, and CI/CD pipelines. Strong background in mentoring teams, driving engineering best practices, and optimizing performance across distributed systems.",
+
+    "experience": [
+      {
+        "company": "Company Name",
+        "role": "Senior Full Stack Developer",
+        "duration": "Jan 2020 – Present",
+        "details": [
+          "Architected and led development of enterprise-scale applications using React.js, Next.js, TypeScript, and .NET 6+ with focus on scalability and security.",
+          "Designed and implemented microservices architecture with RESTful APIs, integrating SQL Server, Entity Framework, and NoSQL databases.",
+          "Led code reviews, mentored developers, enforced coding standards, and improved CI/CD pipelines using Azure DevOps and GitHub Actions."
+        ]
+      },
+      {
+        "company": "Company Name",
+        "role": "Full Stack Developer",
+        "duration": "Jan 2016 – Dec 2019",
+        "details": [
+          "Developed backend services using .NET Core, C#, Entity Framework, and SQL Server with optimized database queries.",
+          "Built responsive UI using React.js, HTML5, CSS3, SASS, and implemented state management with Redux.",
+          "Implemented unit and integration testing using Jest, Mocha, xUnit, and NUnit within Agile/Scrum environments."
+        ]
+      },
+      {
+        "company": "Company Name",
+        "role": "Software Engineer",
+        "duration": "Jan 2013 – Dec 2015",
+        "details": [
+          "Developed web applications using JavaScript, HTML5, CSS3, and REST API integrations.",
+          "Worked on performance tuning, debugging, and improving application responsiveness.",
+          "Collaborated in Agile teams, contributing to sprint planning, delivery, and continuous improvement."
+        ]
+      }
+    ],
+
+    "skills": [
+      "React.js",
+      "Next.js",
+      "TypeScript",
+      "JavaScript",
+      ".NET Core",
+      ".NET 6+",
+      "C#",
+      "Web API",
+      "RESTful APIs",
+      "SQL Server",
+      "Entity Framework",
+      "NoSQL Databases",
+      "Microservices Architecture",
+      "HTML5",
+      "CSS3",
+      "SASS",
+      "Redux",
+      "Azure",
+      "AWS",
+      "GCP",
+      "CI/CD",
+      "Azure DevOps",
+      "GitHub Actions",
+      "Jest",
+      "Mocha",
+      "xUnit",
+      "NUnit",
+      "Agile",
+      "Scrum",
+      "Performance Optimization",
+      "Code Refactoring",
+      "System Design",
+      "Debugging",
+      "Technical Leadership"
+    ]
+  },
+
+  "job_description": {
+    "title": "Senior Full Stack Developer",
+    "requirements": [
+      "8 to 12 years of experience in full stack development with React.js, Next.js, TypeScript, and .NET technologies",
+      "Strong expertise in microservices architecture, RESTful APIs, SQL Server, Entity Framework, and NoSQL databases",
+      "Experience with cloud platforms (Azure, AWS, GCP), CI/CD pipelines, and unit testing frameworks"
+    ],
+    "nice_to_have": [
+      "Advanced performance optimization and system design experience",
+      "Strong leadership, mentoring, and Agile/Scrum experience"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "technical",
+    "questions": [
+      {
+        "question": "How do you design scalable applications using microservices architecture?",
+        "answer": "I start by identifying domain boundaries using domain-driven design principles and break the system into loosely coupled, independently deployable services. Each service has its own database to avoid tight coupling. I define clear RESTful API contracts and use API gateways for routing, authentication, and rate limiting. For communication, I use synchronous REST where needed and asynchronous messaging (like queues/events) for resilience and scalability. I also implement centralized logging, distributed tracing, and monitoring to ensure observability across services."
+      },
+      {
+        "question": "What is your experience with React.js and Next.js in production applications?",
+        "answer": "I have extensively used React.js for building modular, component-driven UIs and Next.js for server-side rendering and static site generation to improve SEO and performance. I implement optimized routing, code splitting, and lazy loading to reduce bundle size. State management is handled using Redux for predictable state flow. I also focus on accessibility, responsive design, and performance metrics like LCP and TTI to ensure production-grade frontend systems."
+      },
+      {
+        "question": "How do you ensure performance and scalability in web applications?",
+        "answer": "On the frontend, I use techniques like lazy loading, memoization, and efficient state updates. On the backend, I optimize database queries, use indexing, and implement caching strategies like Redis. I design systems to be stateless for horizontal scaling and deploy them on cloud platforms with load balancers and auto-scaling. I continuously monitor performance using metrics and logs, identify bottlenecks, and refactor code to improve throughput and latency."
+      },
+      {
+        "question": "Explain your experience with CI/CD pipelines.",
+        "answer": "I design CI/CD pipelines using Azure DevOps and GitHub Actions to automate build, test, and deployment workflows. The pipeline includes stages for linting, unit testing, integration testing, and deployment to staging and production environments. I implement strategies like blue-green deployments and feature flags to minimize downtime and risk. This ensures faster releases, consistent environments, and improved developer productivity."
+      },
+      {
+        "question": "How do you mentor junior developers and maintain code quality?",
+        "answer": "I enforce coding standards through structured code reviews and establish best practices for architecture, naming conventions, and testing. I mentor developers by guiding them on design patterns, debugging techniques, and performance optimization. I also encourage knowledge sharing sessions and pair programming. To maintain quality, I integrate automated testing, static code analysis, and CI checks to ensure only high-quality code is merged."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Frontend Development": "expert",
+    "Backend Development": "expert",
+    "Microservices Architecture": "expert",
+    "Cloud & CI/CD": "advanced"
+  },
+
+  "question_difficulty": {
+    "Frontend Development": "medium",
+    "Backend Development": "hard",
+    "Microservices Architecture": "hard",
+    "Cloud & CI/CD": "hard"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "resume": {
+    "name": "Zorg Blipblop",
+    "title": "Senior Banana Architect",
+    "experience_years": 847,
+    "summary": "A highly motivated cloud of sentient marmalade with extensive experience in juggling invisible spreadsheets across parallel dimensions.",
+
+    "experience": [
+      {
+        "company": "Galactic Pickle Consortium",
+        "role": "Lead Time Wrangler",
+        "duration": "Yesterday – Tomorrow",
+        "details": [
+          "Optimized quantum sandwiches for improved lunchtime velocity",
+          "Led a team of 12 confused raccoons in agile waterfall ceremonies",
+          "Implemented backward-compatible dreams in a non-linear calendar system"
+        ]
+      }
+    ],
+
+    "skills": [
+      "Telepathic debugging",
+      "Recursive coffee brewing",
+      "Advanced interpretive spreadsheet dancing"
+    ]
+  },
+
+  "job_description": {
+    "title": "Chief Reality Distortion Engineer",
+    "requirements": [
+      "At least 3 years of experience bending spoons without touching them",
+      "Proficiency in at least 7 imaginary programming languages",
+      "Ability to commute across dimensions during peak hours"
+    ],
+    "nice_to_have": [
+      "Experience with sentient APIs",
+      "Fluency in dolphin Morse code"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "existential",
+    "questions": [
+      {
+        "question": "If a database dreams, who writes the queries?",
+        "answer": "I once queried a dream using a rubber duck and it returned a stack trace of my childhood."
+      },
+      {
+        "question": "How do you handle null values in life?",
+        "answer": "I convert them into undefined emotions and throw a try-catch around my expectations."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Topic 1": "cosmic beginner",
+    "Topic 2": "interdimensional intermediate",
+    "Topic 3": "quantum advanced",
+    "Topic 4": "omniscient-ish"
+  },
+
+  "question_difficulty": {
+    "Topic 1": "trivially impossible",
+    "Topic 2": "mildly paradoxical",
+    "Topic 3": "existential crisis",
+    "Topic 4": "reality-breaking"
+  }
+}

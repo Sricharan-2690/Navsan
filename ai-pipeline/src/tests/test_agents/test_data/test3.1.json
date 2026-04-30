@@ -1,0 +1,98 @@
+{
+  "resume": {
+    "name": "Candidate Name",
+    "title": "Senior Automation Engineer",
+    "experience_years": 7,
+    "summary": "Senior Automation Engineer with extensive experience in designing and maintaining scalable test automation frameworks, specializing in Playwright and TypeScript, with strong expertise in API testing, CI/CD integration, and performance testing across modern web applications.",
+
+    "experience": [
+      {
+        "company": "Company Name",
+        "role": "Senior Automation Engineer",
+        "duration": "Jan 2020 – Present",
+        "details": [
+          "Designed and maintained end-to-end automation frameworks using Playwright and TypeScript.",
+          "Integrated automated test suites into CI/CD pipelines using Azure DevOps and GitHub Actions.",
+          "Led API and performance testing initiatives using tools like Postman and k6."
+        ]
+      },
+      {
+        "company": "Company Name",
+        "role": "Automation Test Engineer",
+        "duration": "Jan 2017 – Dec 2019",
+        "details": [
+          "Developed automated regression and functional test suites for web applications.",
+          "Executed API testing for RESTful services and validated backend data integrity.",
+          "Collaborated with developers and QA teams to improve test coverage and quality processes."
+        ]
+      }
+    ],
+
+    "skills": [
+      "Playwright",
+      "TypeScript",
+      "JavaScript",
+      "API Testing",
+      "CI/CD",
+      "Azure DevOps",
+      "GitHub Actions",
+      "Performance Testing",
+      "React",
+      ".NET/C#",
+      "Git"
+    ]
+  },
+
+  "job_description": {
+    "title": "Senior Automation Engineer",
+    "requirements": [
+      "7+ years of experience in software quality assurance and test automation",
+      "Expert proficiency in Playwright and TypeScript",
+      "Experience with API testing, CI/CD integration, and performance testing"
+    ],
+    "nice_to_have": [
+      "Experience with Cypress or Selenium",
+      "Familiarity with .NET/C# and Azure cloud platforms"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "technical",
+    "questions": [
+      {
+        "question": "How do you design a scalable automation framework using Playwright?",
+        "answer": "I design frameworks using modular architecture, separating test logic, page objects, and utilities. I ensure reusability, maintainability, and integrate reporting and CI/CD execution."
+      },
+      {
+        "question": "How do you integrate automated tests into CI/CD pipelines?",
+        "answer": "I configure pipelines in Azure DevOps or GitHub Actions to trigger test execution on code commits, manage environments, and generate reports for continuous feedback."
+      },
+      {
+        "question": "What is your approach to API testing?",
+        "answer": "I validate REST endpoints using automated scripts, verify response structures, status codes, and data integrity, and integrate API tests into automation suites."
+      },
+      {
+        "question": "How do you perform performance testing?",
+        "answer": "I use tools like k6 or JMeter to simulate load, analyze response times, identify bottlenecks, and ensure system scalability under peak conditions."
+      },
+      {
+        "question": "How do you handle flaky tests in automation suites?",
+        "answer": "I identify root causes such as timing issues or unstable selectors, implement proper waits, improve selectors, and isolate unreliable tests to maintain stability."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Test Automation": "expert",
+    "API Testing": "advanced",
+    "CI/CD": "advanced",
+    "Performance Testing": "advanced"
+  },
+
+  "question_difficulty": {
+    "Test Automation": "hard",
+    "API Testing": "medium",
+    "CI/CD": "hard",
+    "Performance Testing": "hard"
+  }
+}

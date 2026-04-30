@@ -1,0 +1,101 @@
+{
+  "resume": {
+    "name": "Arun Kumar Pulapa",
+    "title": "Senior Full Stack Engineer",
+    "experience_years": 7,
+    "summary": "Senior Full Stack Engineer with 4+ years of experience building scalable, high-performance web applications using Angular, React, TypeScript, and Node.js. Strong expertise in state management, REST API integration, frontend architecture, CI/CD pipelines, and Agile delivery.",
+
+    "experience": [
+      {
+        "company": "Navsan India",
+        "role": "Full Stack Engineer",
+        "duration": "2024 – Present",
+        "details": [
+          "Developing scalable product platforms and candidate evaluation systems.",
+          "Designing modular frontend architecture using ReactJS.",
+          "Integrating backend services with Node.js and SQL Server and improving CI/CD workflows."
+        ]
+      },
+      
+      {
+        "company": "ADQ Services Pvt Ltd",
+        "role": "Software Developer",
+        "duration": "2019 – 2024",
+        "details": [
+          "Developed Angular and React applications with Redux and SCSS.",
+          "Improved performance using lazy loading and optimization techniques.",
+          "Built CI/CD pipelines and integrated REST APIs with Node.js microservices."
+        ]
+      }
+    ],
+
+    "skills": [
+      "React.js",
+      "TypeScript",
+      "JavaScript",
+      "Node.js",
+      "Express.js",
+      "Redux",
+      "MySQL",
+      "REST APIs",
+      "HTML5",
+      "CSS3",
+      "SCSS",
+      "GitHub Actions",
+      "Docker"
+    ]
+  },
+
+  "job_description": {
+    "title": "Senior Full Stack Developer",
+    "requirements": [
+      "Expert proficiency in React.js with TypeScript and Next.js",
+      "Extensive experience in .NET Core / .NET 6+ and Web API development",
+      "Strong experience with SQL Server, microservices architecture, and REST APIs"
+    ],
+    "nice_to_have": [
+      "Experience with cloud platforms such as Azure, AWS, or GCP",
+      "Experience with unit testing frameworks and Agile methodologies"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "technical",
+    "questions": [
+      {
+        "question": "How have you designed scalable frontend architectures in your projects?",
+        "answer": "I design modular and reusable component-based architectures using React and Angular, leveraging state management tools like Redux and MobX to maintain scalability and maintainability."
+      },
+      {
+        "question": "Can you explain your experience with CI/CD pipelines?",
+        "answer": "I am not having real time experience on Ci Cd having knowledge on the things."
+      },
+      {
+        "question": "How do you handle API integration in your applications?",
+        "answer": "I integradte the fast and rest apis using env global file for the end url setup and using the end points in required services and fetch data"
+      },
+      {
+        "question": "Describe a performance optimization you implemented.",
+        "answer": "I improved application performance by implementing lazy loading, route optimization, and efficient state updates, resulting in reduced load times and better user experience."
+      },
+      {
+        "question": "What is your approach to mentoring junior developers?",
+        "answer": "I guide juniors on best practices, code structure, and state management, conduct code reviews, and help them understand scalable architecture patterns."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Frontend Development": "advanced",
+    "Backend Development": "intermediate",
+    "CI/CD": "Intermediate",
+    "System Design": "intermediate"
+  },
+
+  "question_difficulty": {
+    "Frontend Development": "Hard",
+    "Backend Development": "medium",
+    "CI/CD": "Easy",
+    "System Design": "medium"
+  }
+}

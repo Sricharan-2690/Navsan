@@ -1,0 +1,184 @@
+{
+
+  "resume": {
+    "name": "Candidate Name",
+    "title": "Senior Full Stack Developer",
+    "experience_years": 10,
+    "location": "Remote / India",
+    "availability": "30 days",
+    "summary": "Senior Full Stack Developer with 10 years of experience building scalable applications using React.js, Next.js, TypeScript, and .NET Core. Strong in microservices, cloud systems, and performance optimization, with experience leading small teams and driving engineering best practices.",
+
+    "experience": [
+      {
+        "company": "FinTech Corp",
+        "role": "Senior Full Stack Developer",
+        "duration": "Jan 2020 – Present",
+        "team_size": 8,
+        "project_type": "High-scale financial platform",
+        "details": [
+          "Designed microservices handling ~1M daily transactions",
+          "Reduced API latency by 35% through caching and DB optimization",
+          "Led migration from monolith to microservices",
+          "Introduced CI/CD pipelines reducing deployment time from hours to minutes"
+        ],
+        "tech_stack": ["React.js", "Next.js", ".NET 6", "SQL Server", "Redis", "Azure"]
+      },
+      {
+        "company": "E-Commerce Inc",
+        "role": "Full Stack Developer",
+        "duration": "Jan 2016 – Dec 2019",
+        "team_size": 5,
+        "details": [
+          "Built scalable product catalog and checkout systems",
+          "Improved frontend performance (LCP reduced by 40%)",
+          "Implemented Redux-based state management"
+        ],
+        "tech_stack": ["React.js", ".NET Core", "Node.js", "MongoDB"]
+      },
+      {
+        "company": "Startup XYZ",
+        "role": "Software Engineer",
+        "duration": "Jan 2013 – Dec 2015",
+        "team_size": 3,
+        "details": [
+          "Worked on MVP development under tight deadlines",
+          "Handled both frontend and backend responsibilities",
+          "Frequent production debugging and hotfixes"
+        ],
+        "tech_stack": ["JavaScript", "PHP", "MySQL"]
+      }
+    ],
+
+    "skills": {
+      "frontend": ["React.js", "Next.js", "TypeScript", "Redux"],
+      "backend": [".NET Core", "C#", "Node.js"],
+      "databases": ["SQL Server", "MongoDB", "Redis"],
+      "cloud": ["Azure", "AWS"],
+      "tools": ["Docker", "Kubernetes", "GitHub Actions"],
+      "testing": ["Jest", "xUnit"],
+      "concepts": ["Microservices", "System Design", "Caching", "Scalability"]
+    },
+
+    "red_flags": [
+      "No mention of security practices",
+      "Limited detail on failure handling",
+      "Claims Kubernetes but no real project depth"
+    ]
+  },
+
+  "job_description": {
+    "title": "Senior Full Stack Developer",
+    "company": "Product-Based Company",
+    "must_have": [
+      "8+ years full stack experience",
+      "Strong React + Next.js + TypeScript",
+      "Deep .NET backend expertise",
+      "Microservices and system design experience",
+      "Cloud (Azure/AWS) and CI/CD"
+    ],
+    "nice_to_have": [
+      "Kubernetes production experience",
+      "Event-driven architecture",
+      "Strong ownership mindset"
+    ],
+    "deal_breakers": [
+      "No real production scale experience",
+      "Weak system design fundamentals"
+    ]
+  },
+
+    "transcript": {
+    "interview_type": "technical + behavioral",
+    "questions": [
+      {
+        "question_id": "SYS_01",
+        "question": "Design a scalable payment processing system.",
+        "answer": "I would approach this using domain-driven design to separate core domains such as payments, users, orders, and notifications. Each would be an independent microservice with its own database to ensure loose coupling.\n\nFor the payment service, I would design it to be idempotent using unique transaction IDs to prevent duplicate charges, especially in retry scenarios. API Gateway would handle authentication, routing, and rate limiting.\n\nFor communication, I would combine synchronous REST for immediate operations (like initiating a payment) and asynchronous messaging using a queue system like Kafka or RabbitMQ for downstream processes such as notifications or ledger updates.\n\nTo ensure reliability, I would implement retry mechanisms with exponential backoff and dead-letter queues for failed transactions. I would also use distributed tracing (e.g., OpenTelemetry) and centralized logging for observability.\n\nFor scalability, services would be stateless and deployed behind load balancers with auto-scaling enabled. Caching (Redis) would be used for frequently accessed data like user/payment metadata.\n\nOne area I would further refine is handling strong consistency vs eventual consistency, especially for financial data, where I might consider a saga pattern or two-phase commit depending on constraints."
+      },
+      {
+        "question_id": "FE_01",
+        "question": "How do you optimize a slow React application?",
+        "answer": "I start by identifying bottlenecks using tools like React Profiler and browser performance tools to understand whether the issue is due to rendering, network latency, or large bundle size.\n\nFor rendering issues, I use memoization techniques such as React.memo, useMemo, and useCallback to avoid unnecessary re-renders. I also ensure proper key usage in lists and avoid prop drilling by using context or state management tools like Redux where appropriate.\n\nTo reduce bundle size, I implement code splitting using dynamic imports and lazy loading, especially for routes in Next.js. I also analyze bundle size using tools like Webpack Bundle Analyzer.\n\nOn the network side, I optimize API calls by batching requests, implementing caching strategies, and using techniques like SWR or React Query for efficient data fetching.\n\nAdditionally, I consider server-side rendering (SSR) or static site generation (SSG) in Next.js to improve initial load performance and SEO.\n\nOne tradeoff to consider is overusing memoization, which can sometimes add complexity without significant gains if not applied carefully."
+      },
+      {
+        "question_id": "BE_01",
+        "question": "How do you handle database scaling?",
+        "answer": "Database scaling depends on the type of workload. Initially, I focus on vertical scaling and query optimization by adding indexes, analyzing execution plans, and reducing unnecessary joins.\n\nAs the system grows, I introduce caching layers like Redis to reduce database load, especially for read-heavy operations.\n\nFor horizontal scaling, I consider read replicas to distribute read traffic and improve availability. For write-heavy systems, sharding can be applied based on a shard key such as user ID, although this introduces complexity in maintaining data consistency.\n\nI also evaluate whether a NoSQL database might be more suitable depending on access patterns, such as using MongoDB for flexible schemas or Cassandra for high write throughput.\n\nOne challenge with scaling databases is maintaining consistency and handling distributed transactions, which may require eventual consistency models and careful design decisions."
+      },
+      {
+        "question_id": "DEVOPS_01",
+        "question": "Explain your CI/CD pipeline.",
+        "answer": "In my current setup, I use GitHub Actions to automate the CI/CD pipeline. The pipeline is triggered on pull requests and merges to the main branch.\n\nThe CI stage includes linting, static code analysis, and running unit and integration tests to ensure code quality. If these checks pass, the build artifact is created.\n\nFor deployment, I use a multi-stage pipeline with environments such as staging and production. Deployments are automated but gated with approval steps for production.\n\nI also implement blue-green or rolling deployment strategies to minimize downtime and risk. In case of failures, rollback mechanisms are in place to revert to the previous stable version.\n\nAdditionally, I integrate monitoring and alerting tools so that any issues post-deployment can be quickly detected and addressed.\n\nOne area I am still exploring more deeply is improving observability and integrating performance testing into the pipeline."
+      },
+      {
+        "question_id": "BEHAVIOR_01",
+        "question": "Tell me about a production failure you handled.",
+        "answer": "We once experienced a production outage where the API response times increased significantly due to a sudden spike in traffic combined with inefficient database queries.\n\nMy first step was to identify the root cause using monitoring dashboards and logs, which showed that a specific query was causing high CPU usage on the database.\n\nAs an immediate fix, we added caching for that endpoint and optimized the query by adding proper indexing. This reduced the load and stabilized the system.\n\nAfter resolving the issue, we conducted a postmortem to analyze what went wrong. We identified gaps in load testing and monitoring.\n\nAs a preventive measure, we introduced performance testing in staging, improved alerting thresholds, and added dashboards for better visibility.\n\nIn hindsight, I think we could have detected the issue earlier with better proactive monitoring rather than reacting after degradation."
+      }
+    ]
+    
+  },
+
+  "coding_round": {
+    "problem": "Design LRU Cache",
+    "approach_summary": "Used hashmap + doubly linked list",
+    "correctness": "correct",
+    "time_complexity": "O(1)",
+    "code_quality": "medium",
+    "issues": [
+      "edge case for capacity=0 missed",
+      "no unit tests written"
+    ]
+  },
+
+  "system_design_round": {
+    "question": "Design URL Shortener",
+    "evaluation": {
+      "scalability": "good",
+      "database_design": "average",
+      "tradeoffs": "weak",
+      "communication": "good"
+    },
+    "notes": [
+      "Good high-level design",
+      "Weak in discussing bottlenecks",
+      "Did not estimate scale properly"
+    ]
+  },
+
+  "self_assessment": {
+    "Frontend Development": "expert",
+    "Backend Development": "expert",
+    "Microservices Architecture": "expert",
+    "Cloud & CI/CD": "advanced",
+    "System Design": "expert"
+  },
+
+  "interviewer_assessment": {
+    "Frontend Development": "advanced",
+    "Backend Development": "intermediate",
+    "Microservices Architecture": "advanced",
+    "Cloud & CI/CD": "intermediate",
+    "System Design": "intermediate"
+  },
+
+  "consistency_checks": [
+    {
+      "area": "System Design",
+      "issue": "Claims expert but answers lack depth"
+    },
+    {
+      "area": "Cloud",
+      "issue": "Mentions Kubernetes but no strong examples"
+    }
+  ],
+
+  "final_signal_expectations": {
+    "hire_recommendation": "lean_no_hire",
+    "reasoning_dimensions": [
+      "overstated self-assessment",
+      "lack of deep backend/system design clarity",
+      "good frontend but not strong overall senior signal"
+    ]
+  }
+}

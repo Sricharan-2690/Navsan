@@ -1,0 +1,124 @@
+{
+  "resume": {
+    "name": "Candidate Name",
+    "title": "Senior Full Stack Developer",
+    "experience_years": 10,
+    "summary": "Senior Full Stack Developer with 10 years of experience building scalable, secure, and high-performance web applications using React.js, Next.js, TypeScript, and .NET technologies. Strong expertise in microservices architecture, RESTful APIs, cloud platforms, and leading engineering teams with a focus on clean, maintainable code.",
+
+    "experience": [
+      {
+        "company": "Company Name",
+        "role": "Senior Full Stack Developer",
+        "duration": "Jan 2020 – Present",
+        "details": [
+          "Led development of scalable web applications using React.js, Next.js, TypeScript, and .NET Core.",
+          "Designed and implemented microservices architecture with RESTful APIs and integrated third-party services.",
+          "Mentored junior developers, conducted code reviews, and improved CI/CD pipelines using Azure DevOps."
+        ]
+      },
+      {
+        "company": "Company Name",
+        "role": "Full Stack Developer",
+        "duration": "Jan 2016 – Dec 2019",
+        "details": [
+          "Developed backend services using .NET Core and Entity Framework with SQL Server.",
+          "Built responsive frontend applications using React.js, HTML5, CSS3, and Redux.",
+          "Implemented unit testing using Jest and xUnit and worked in Agile/Scrum teams."
+        ]
+      },
+      {
+        "company": "Company Name",
+        "role": "Software Engineer",
+        "duration": "Jan 2013 – Dec 2015",
+        "details": [
+          "Developed web applications using JavaScript, HTML, and CSS with REST API integration.",
+          "Collaborated with cross-functional teams to deliver scalable and maintainable solutions.",
+          "Gained experience in debugging, performance optimization, and software development lifecycle."
+        ]
+      }
+    ],
+
+    "skills": [
+      "React.js",
+      "Next.js",
+      "TypeScript",
+      "JavaScript",
+      ".NET Core",
+      "C#",
+      "Web API",
+      "SQL Server",
+      "Entity Framework",
+      "NoSQL",
+      "Microservices Architecture",
+      "REST APIs",
+      "HTML5",
+      "CSS3",
+      "SASS",
+      "Redux",
+      "Azure",
+      "AWS",
+      "GCP",
+      "Jest",
+      "Mocha",
+      "xUnit",
+      "NUnit",
+      "CI/CD",
+      "Agile",
+     "NoSQL databases",
+      "Advanced Performance Optimization"
+    ]
+  },
+
+  "job_description": {
+    "title": "Senior Full Stack Developer",
+    "requirements": [
+      "8 to 12 years of experience in full stack development with React.js, Next.js, TypeScript, and .NET technologies",
+      "Strong expertise in microservices architecture, RESTful APIs, SQL Server, and Entity Framework",
+      "Experience with cloud platforms, CI/CD pipelines, and unit testing frameworks"
+    ],
+    "nice_to_have": [
+      "Experience with NoSQL databases and advanced performance optimization",
+      "Strong leadership, mentoring, and Agile/Scrum experience"
+    ]
+  },
+
+  "transcript": {
+    "interview_type": "technical",
+    "questions": [
+      {
+        "question": "How do you design scalable applications using microservices architecture?",
+        "answer": "I break down the system into loosely coupled services, define clear API contracts, ensure independent deployments, and use proper communication patterns like REST and messaging queues."
+      },
+      {
+        "question": "What is your experience with React.js and Next.js in production applications?",
+        "answer": "I have built scalable frontend applications using React and Next.js, implementing SSR, optimized routing, and state management using Redux for performance and SEO benefits."
+      },
+      {
+        "question": "How do you ensure performance and scalability in web applications?",
+        "answer": "I optimize code through lazy loading, caching, efficient database queries, and load balancing, along with monitoring application performance in cloud environments."
+      },
+      {
+        "question": "Explain your experience with CI/CD pipelines.",
+        "answer": "I have implemented CI/CD pipelines using Azure DevOps and GitHub Actions to automate builds, testing, and deployments, ensuring faster and reliable releases."
+      },
+      {
+        "question": "How do you mentor junior developers and maintain code quality?",
+        "answer": "I conduct code reviews, enforce coding standards, provide technical guidance, and encourage best practices to improve team productivity and code maintainability."
+      }
+    ]
+  },
+
+  "self_assessment": {
+    "Frontend Development": "expert",
+    "Backend Development": "expert",
+    "Microservices Architecture": "advanced",
+    "Cloud & CI/CD": "advanced"
+  },
+
+  "question_difficulty": {
+    "Frontend Development": "medium",
+    "Backend Development": "hard",
+    "Microservices Architecture": "hard",
+    "Cloud & CI/CD": "hard"
+  }
+}
