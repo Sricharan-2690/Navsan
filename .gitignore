@@ -36,3 +36,6 @@ htmlcov/
 
 # Docker
 pgdata/
+
+api/AntigravityFiles
+api/AntigravityFiles/**

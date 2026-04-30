@@ -25,6 +25,19 @@ CREATE TABLE IF NOT EXISTS jobs (
     match_threshold INTEGER DEFAULT 60,
     created_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    opening_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    closing_date TIMESTAMP WITH TIME ZONE,
+    work_type VARCHAR(50),
+    employment_type VARCHAR(50),
+    required_experience_years NUMERIC(4,2),
+    salary_range JSONB,
+    skill_requirement_level VARCHAR(20),
+    onboarding_training VARCHAR(50),
+    core_skills JSONB,
+    evaluation_criteria JSONB,
+    red_flags JSONB,
+    nice_to_have JSONB,
+    candidate_expectation TEXT,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -52,6 +65,7 @@ CREATE TABLE IF NOT EXISTS applications (
     resume_blob_url TEXT,
     audio_blob_url TEXT,
     form_data JSONB,
+    stage2_interview_context JSONB,
     stage INTEGER DEFAULT 1,
     stage1_score INTEGER CHECK (stage1_score BETWEEN 0 AND 100),
     is_active BOOLEAN DEFAULT TRUE,
@@ -67,8 +81,15 @@ CREATE TABLE IF NOT EXISTS ai_reports (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     application_id UUID REFERENCES applications(id) ON DELETE CASCADE,
     overall_score INTEGER CHECK (overall_score BETWEEN 0 AND 100),
+    jd_match_score NUMERIC(5,4),
+    risk_score NUMERIC(5,4),
+    gate_decision VARCHAR(50),
+    pipeline_status VARCHAR(20),
+    final_recommendation VARCHAR(50),
     confidence_level VARCHAR(20),
     combined_report JSONB NOT NULL,
+    timing_metadata JSONB,
+    raw_output JSONB,
     processing_time_ms INTEGER,
     llm_provider VARCHAR(50),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
@@ -88,6 +109,35 @@ CREATE TABLE IF NOT EXISTS ai_agent_results (
     llm_metadata JSONB,
     processing_time_ms INTEGER,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Stage 1 AI Screening Results
+CREATE TABLE IF NOT EXISTS ai_screening_results (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    application_id UUID REFERENCES applications(id) ON DELETE CASCADE,
+    score INTEGER CHECK (score BETWEEN 0 AND 100),
+    description TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(application_id)
+);
+
+-- Parsed Resume Data
+CREATE TABLE IF NOT EXISTS resume_parses (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    application_id UUID REFERENCES applications(id) ON DELETE CASCADE,
+    summary TEXT,
+    skills JSONB,
+    experience JSONB,
+    projects JSONB,
+    education JSONB,
+    achievements JSONB,
+    certifications JSONB,
+    publications JSONB,
+    extra_sections JSONB,
+    metadata JSONB,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(application_id)
 );
 
 -- Recruiter actions (append-only audit trail)
@@ -153,6 +203,10 @@ CREATE OR REPLACE TRIGGER trg_candidates_updated_at
 
 CREATE OR REPLACE TRIGGER trg_applications_updated_at
   BEFORE UPDATE ON applications
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE OR REPLACE TRIGGER trg_resume_parses_updated_at
+  BEFORE UPDATE ON resume_parses
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 CREATE OR REPLACE TRIGGER trg_notifications_updated_at
