@@ -3,7 +3,7 @@ import { JobInput, JobUpdateInput, JobPostingInput } from './jobs.types.js';
 import { 
   createJobService, listJobsService, getJobService, 
   updateJobService, closeJobService, getJobCandidatesService,
-  formatJobResponse
+  formatJobResponse, getJobFiltersService
 } from './jobs.service.js';
 import { generateQuestionsQueue } from '../../queue/bullmq.js';
 
@@ -57,17 +57,33 @@ export async function createJobController(
   return reply.status(201).send(job);
 }
 
-export async function listJobsController(request: FastifyRequest, reply: FastifyReply) {
+export async function listJobsController(
+  request: FastifyRequest<{ Querystring: { location?: string; department?: string } }>, 
+  reply: FastifyReply
+) {
   const db = request.tenantDb;
   if (!db) return reply.status(400).send({ error: 'Tenant context missing' });
 
-  const jobs = await listJobsService(db);
+  const filters = {
+    location: request.query.location,
+    department: request.query.department
+  };
+
+  const jobs = await listJobsService(db, filters);
   const formattedJobs = jobs.map(formatJobResponse);
   
   return reply.send({
     tenant: request.tenant,
     jobs: formattedJobs
   });
+}
+
+export async function getJobFiltersController(request: FastifyRequest, reply: FastifyReply) {
+  const db = request.tenantDb;
+  if (!db) return reply.status(400).send({ error: 'Tenant context missing' });
+
+  const filters = await getJobFiltersService(db);
+  return reply.send(filters);
 }
 
 export async function getJobController(

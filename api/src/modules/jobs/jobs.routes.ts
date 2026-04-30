@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify';
 import {
   createJobController, listJobsController, getJobController,
   updateJobController, closeJobController, getJobCandidatesController,
-  getJobQuestionsController
+  getJobQuestionsController, getJobFiltersController
 } from './jobs.controller.js';
 import { tenantContextMiddleware } from '../../middleware/tenantContext.js';
 import { authGuard } from '../../middleware/authGuard.js';
@@ -116,9 +116,25 @@ export async function jobsRoutes(app: FastifyInstance) {
       tags: ['Jobs'],
       summary: 'List all active jobs for the tenant',
       headers: commonHeaders,
+      querystring: {
+        type: 'object',
+        properties: {
+          location: { type: 'string', description: 'Filter by location' },
+          department: { type: 'string', description: 'Filter by department' },
+        }
+      },
       response: { 200: { type: 'object', properties: { jobs: { type: 'array' } } } }
     }
   }, listJobsController);
+
+  app.get('/jobs/filters', {
+    preHandler: [tenantContextMiddleware],
+    schema: {
+      tags: ['Jobs'],
+      summary: 'Get unique locations and departments from active jobs',
+      headers: commonHeaders,
+    }
+  }, getJobFiltersController);
 
   app.get<{ Params: { id: string } }>('/jobs/:id', {
     preHandler: [tenantContextMiddleware],

@@ -110,4 +110,6 @@ export interface JobCandidate {
   resume_blob_url: string | null;
   audio_blob_url: string | null;
   applied_at: string;
+  overall_score?: number | null;
+  score_breakdown?: Record<string, any> | null;
 }
