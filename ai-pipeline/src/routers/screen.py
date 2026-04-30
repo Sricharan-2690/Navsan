@@ -17,12 +17,27 @@ router = APIRouter()
 
 
 class ScreenRequest(BaseModel):
-    """Request model for initial screening."""
-    processing_uuid: str  # NEW: Required for callback tracking
+    # Required: tracking + matching context
+    processing_uuid: str
     application_id: str
-    resume_text: str
     job_description: str
+
+    # Resume comes in one of two ways: blob URL (normal flow from API) or
+    # already-extracted text (used in tests). At least one must be set.
+    resume_blob_url: Optional[str] = None
+    resume_text: Optional[str] = None
+
+    # Tenant + job metadata, passed through so the callback can route back correctly
+    tenant_id: Optional[str] = None
+    tenant_db_name: Optional[str] = None
+    job_id: Optional[str] = None
+    match_threshold: Optional[int] = 60
+    callback_url: Optional[str] = None
     candidate_id: Optional[str] = None
+
+    def model_post_init(self, __context):
+        if not self.resume_blob_url and not self.resume_text:
+            raise ValueError("Either resume_blob_url or resume_text must be provided")
 
 
 class ScreenResponse(BaseModel):

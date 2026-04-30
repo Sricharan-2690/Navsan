@@ -110,7 +110,8 @@ const commonHeaders = {
 
 export async function jobsRoutes(app: FastifyInstance) {
   // ── Public Routes ─────────────────────────────────────────────────────────
-  app.get('/jobs', {
+  // Generic must match the querystring schema below for the controller types to line up.
+  app.get<{ Querystring: { location?: string; department?: string } }>('/jobs', {
     preHandler: [tenantContextMiddleware],
     schema: {
       tags: ['Jobs'],

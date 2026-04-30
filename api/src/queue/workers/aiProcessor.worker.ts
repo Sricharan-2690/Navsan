@@ -1,5 +1,6 @@
 import { Worker } from 'bullmq';
 import axios from 'axios';
+import { randomUUID } from 'node:crypto';
 import { envConfig } from '../../config/env.js';
 import { workerLogger } from '../../utils/logger.js';
 
@@ -20,18 +21,23 @@ export const aiProcessorWorker = new Worker(
   'resume-screening',
   async (job) => {
     const { applicationId, tenantId, tenantDbName, jobId, resumeBlobUrl, jobDescription, matchThreshold, callbackUrl } = job.data;
+    // processing_uuid links the screen request to its async callback. Generate
+    // here if upstream didn't provide one so the AI pipeline can echo it back.
+    const processingUuid = job.data.processingUuid ?? randomUUID();
     screenLog.info({ applicationId, jobId, attempt: job.attemptsMade + 1, total: job.opts.attempts }, 'Dispatching to AI pipeline');
-    await axios.post(`${envConfig.AI_PIPELINE_URL}/screen`, {
-      applicationId,
-      tenantId,
-      tenantDbName,
-      jobId,
-      resumeBlobUrl,
-      jobDescription,
-      matchThreshold,
-      callbackUrl,
-      stage: 1,
-    }, { timeout: 30_000 }); // 30s timeout — AI pipeline must respond within this window
+    // The Python AI pipeline expects snake_case keys (FastAPI/pydantic convention).
+    // Keep the wire format snake_case here even though our internal vars are camelCase.
+    await axios.post(`${envConfig.AI_PIPELINE_URL}/api/v1/screen`, {
+      processing_uuid: processingUuid,
+      application_id: applicationId,
+      tenant_id: tenantId,
+      tenant_db_name: tenantDbName,
+      job_id: jobId,
+      resume_blob_url: resumeBlobUrl,
+      job_description: jobDescription,
+      match_threshold: matchThreshold,
+      callback_url: callbackUrl,
+    }, { timeout: 30_000 }); // bridge fires-and-forgets — the pipeline returns 202 quickly
     screenLog.info({ applicationId, job_id: job.id }, 'Dispatched successfully');
   },
   { 
@@ -57,20 +63,20 @@ export const fullAnalysisWorker = new Worker(
     const callbackUrl = d.callbackUrl ?? d.callback_url;
 
     analysisLog.info({ processingUuid, attempt: job.attemptsMade + 1, total: job.opts.attempts }, 'Dispatching to AI pipeline');
-    await axios.post(`${envConfig.AI_PIPELINE_URL}/analyze`, {
-      processingUuid,
-      tenantId,
-      tenantDbName,
-      jobId,
-      audioBlobUrl,
-      nonSensitiveData,
-      formData,
-      jobDescription,
-      jobDetails,
+    // Same snake_case convention as the screen worker — Python side won't accept camelCase.
+    await axios.post(`${envConfig.AI_PIPELINE_URL}/api/v1/analyze`, {
+      processing_uuid: processingUuid,
+      tenant_id: tenantId,
+      tenant_db_name: tenantDbName,
+      job_id: jobId,
+      audio_blob_url: audioBlobUrl,
+      non_sensitive_data: nonSensitiveData,
+      form_data: formData,
+      job_description: jobDescription,
+      job_details: jobDetails,
       transcript,
-      callbackUrl,
-      stage: 2,
-    }, { timeout: 60_000 }); // 60s — Stage 2 includes audio transcription + 6 LangGraph agents
+      callback_url: callbackUrl,
+    }, { timeout: 60_000 }); // bigger budget — Stage 2 also runs the LLM agents
     analysisLog.info({ processingUuid, job_id: job.id }, 'Dispatched successfully');
   },
   { 

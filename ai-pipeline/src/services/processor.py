@@ -27,14 +27,25 @@ async def process_screening(payload: Dict[str, Any]) -> Dict[str, Any]:
     
     try:
         logger.info(f"Starting screening for application {payload.get('application_id')}")
-        
-        # Import orchestrator
+
+        # Get the resume text we'll feed into the agents.
+        # Prefer pre-extracted text (mostly used in tests). Otherwise pull the file
+        # from blob storage and extract it ourselves — this is the normal flow
+        # because the API only stores the blob URL, not the raw text.
+        resume_text = payload.get("resume_text") or ""
+        if not resume_text:
+            blob_url = payload.get("resume_blob_url")
+            if not blob_url:
+                raise ValueError("Neither resume_text nor resume_blob_url provided")
+            from ..utils.resume_parser import download_and_extract
+            resume_text = await download_and_extract(blob_url)
+
         from ..agents.orchestrator import run_pipeline
-        
+
         # Prepare state for Tier 1 only
         state = {
             "application_id": payload["application_id"],
-            "resume": {"text": payload["resume_text"]},
+            "resume": {"text": resume_text},
             "job_description": payload["job_description"],
             "transcript": {"text": ""},  # Empty for screening
             "candidate_id": payload.get("candidate_id"),
