@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="520" viewBox="0 0 1920 520" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1920" y2="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0f172a"/>
+      <stop offset="0.45" stop-color="#1e3a5f"/>
+      <stop offset="1" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="200" y1="100" x2="900" y2="480" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="1400" y1="0" x2="1920" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f8fafc" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#f8fafc" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="520" fill="url(#sky)"/>
+  <rect width="1920" height="520" fill="url(#glow)"/>
+  <rect width="1920" height="520" fill="url(#accent)"/>
+  <!-- Abstract skyline / structure -->
+  <g opacity="0.35" stroke="#94a3b8" stroke-width="1.2">
+    <path d="M0 380 H1920"/>
+    <path d="M120 520 V280 L200 220 L280 260 V520"/>
+    <path d="M260 520 V300 L340 250 L420 290 V520"/>
+    <path d="M400 520 V240 L520 160 L640 240 V520"/>
+    <path d="M600 520 V320 L700 260 L800 310 V520"/>
+    <path d="M780 520 V200 L920 120 L1060 200 V520"/>
+    <path d="M1040 520 V280 L1160 210 L1280 280 V520"/>
+    <path d="M1240 520 V300 L1360 240 L1480 300 V520"/>
+    <path d="M1460 520 V260 L1580 200 L1700 270 V520"/>
+    <path d="M1680 520 V340 L1780 290 L1920 360 V520"/>
+  </g>
+  <g opacity="0.12" fill="#e2e8f0">
+    <rect x="1520" y="120" width="280" height="18" rx="2"/>
+    <rect x="1600" y="160" width="200" height="12" rx="2"/>
+    <rect x="1480" y="200" width="320" height="10" rx="2"/>
+  </g>
+</svg>

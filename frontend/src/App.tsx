@@ -1,9 +1,10 @@
-function App() {
+import { AppProviders } from '@/app/providers/AppProviders';
+import { AppRoutes } from '@/app/routes/AppRoutes';
+
+export default function App() {
   return (
-    <div>
-      <h1>Talent Bridge</h1>
-    </div>
+    <AppProviders>
+      <AppRoutes />
+    </AppProviders>
   );
 }
-
-export default App;
