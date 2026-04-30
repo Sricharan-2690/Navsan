@@ -17,6 +17,13 @@ export async function createJobService(db: Knex, input: JobInput, userId: string
 }
 
 export async function listJobsService(db: Knex): Promise<Job[]> {
+  // Lazy auto-close expired jobs before fetching the list
+  await db('jobs')
+    .where('status', 'active')
+    .whereNotNull('closing_date')
+    .where('closing_date', '<=', db.fn.now())
+    .update({ status: 'closed', updated_at: db.fn.now() });
+
   return db('jobs')
     .leftJoin('applications', 'jobs.id', 'applications.job_id')
     .select(
@@ -31,6 +38,14 @@ export async function listJobsService(db: Knex): Promise<Job[]> {
 }
 
 export async function getJobService(db: Knex, id: string): Promise<Job | undefined> {
+  // Lazy auto-close this specific job if expired
+  await db('jobs')
+    .where({ id })
+    .where('status', 'active')
+    .whereNotNull('closing_date')
+    .where('closing_date', '<=', db.fn.now())
+    .update({ status: 'closed', updated_at: db.fn.now() });
+
   return db('jobs')
     .leftJoin('applications', 'jobs.id', 'applications.job_id')
     .select(

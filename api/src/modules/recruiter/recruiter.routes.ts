@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import { createActionController } from './recruiter.controller.js';
+import { createActionController, getDashboardMetricsController, listScreeningResultsController } from './recruiter.controller.js';
 import { tenantContextMiddleware } from '../../middleware/tenantContext.js';
 import { authGuard } from '../../middleware/authGuard.js';
 import { RecruiterActionInput } from './recruiter.types.js';
@@ -16,9 +16,13 @@ export async function recruiterRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { job_id?: string } }>(
     '/metrics',
     { preHandler: [tenantContextMiddleware, authGuard] },
-    async (request, reply) => {
-      const { getDashboardMetricsController } = await import('./recruiter.controller.js');
-      return getDashboardMetricsController(request, reply);
-    }
+    getDashboardMetricsController
+  );
+
+  // GET Stage 1 screening results — recruiter only
+  app.get<{ Querystring: { job_id?: string } }>(
+    '/screening-results',
+    { preHandler: [tenantContextMiddleware, authGuard] },
+    listScreeningResultsController
   );
 }

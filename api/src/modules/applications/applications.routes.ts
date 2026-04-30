@@ -3,7 +3,8 @@ import {
   submitApplicationController, listApplicationsController, 
   getApplicationController, submitAudioController, 
   verifyStage2TokenController, triggerScreeningController,
-  triggerAnalysisController, getApplicationStatusController
+  triggerAnalysisController, getApplicationStatusController,
+  updateApplicationController
 } from './applications.controller.js';
 import { tenantContextMiddleware } from '../../middleware/tenantContext.js';
 import { authGuard } from '../../middleware/authGuard.js';
@@ -74,6 +75,13 @@ export async function applicationsRoutes(app: FastifyInstance) {
     '/applications/:id',
     { preHandler: [tenantContextMiddleware, authGuard] },
     getApplicationController
+  );
+
+  // Testing: Update application details manually
+  app.patch<{ Params: { id: string }; Body: Record<string, any> }>(
+    '/applications/:id',
+    { preHandler: [tenantContextMiddleware, authGuard] },
+    updateApplicationController
   );
 }
 

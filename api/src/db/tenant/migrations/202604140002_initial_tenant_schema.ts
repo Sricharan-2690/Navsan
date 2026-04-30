@@ -60,8 +60,15 @@ export async function up(knex: Knex): Promise<void> {
     table.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     table.uuid('application_id').unique().references('id').inTable('applications').onDelete('CASCADE');
     table.integer('overall_score');
+    table.decimal('jd_match_score', 5, 4);
+    table.decimal('risk_score', 5, 4);
+    table.text('gate_decision');          // RUN_LLM or SKIP_LLM
+    table.text('pipeline_status');        // AGENTSTATUS.OK etc
+    table.text('final_recommendation');   // proceed, decline, etc
     table.string('confidence_level', 20);
     table.jsonb('combined_report').notNullable();
+    table.jsonb('timing_metadata');
+    table.jsonb('raw_output');
     table.integer('processing_time_ms');
     table.string('llm_provider', 50);
     table.timestamp('created_at').defaultTo(knex.fn.now());
@@ -75,6 +82,9 @@ export async function up(knex: Knex): Promise<void> {
     table.string('agent_version', 20).defaultTo('1.0');
     table.jsonb('result').notNullable();
     table.integer('score');
+    table.text('reasoning_chain');
+    table.integer('confidence_score');
+    table.jsonb('llm_metadata');
     table.integer('processing_time_ms');
     table.timestamp('created_at').defaultTo(knex.fn.now());
   });

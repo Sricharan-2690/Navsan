@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { internalCallbackController } from './internal.controller.js';
+import { internalCallbackController, internalQuestionsCallbackController } from './internal.controller.js';
 import { envConfig } from '../../config/env.js';
 
 async function internalSecretGuard(request: FastifyRequest, reply: FastifyReply) {
@@ -14,5 +14,11 @@ export async function internalRoutes(app: FastifyInstance) {
     '/internal/callback',
     { preHandler: [internalSecretGuard] },
     internalCallbackController
+  );
+
+  app.post(
+    '/internal/questions-callback',
+    { preHandler: [internalSecretGuard] },
+    internalQuestionsCallbackController
   );
 }

@@ -123,3 +123,28 @@ export async function getDashboardMetricsService(db: Knex, jobId?: string): Prom
     }
   };
 }
+
+export async function listScreeningResultsService(db: Knex, jobId?: string) {
+  const query = db('ai_screening_results')
+    .join('applications', 'ai_screening_results.application_id', 'applications.id')
+    .join('candidates', 'applications.candidate_id', 'candidates.id')
+    .join('jobs', 'applications.job_id', 'jobs.id')
+    .select(
+      'ai_screening_results.id',
+      'ai_screening_results.application_id',
+      'ai_screening_results.score',
+      'ai_screening_results.description',
+      'ai_screening_results.created_at',
+      'candidates.name as candidate_name',
+      'candidates.email as candidate_email',
+      'jobs.title as job_title',
+      'jobs.id as job_id'
+    )
+    .orderBy('ai_screening_results.created_at', 'desc');
+
+  if (jobId) {
+    query.where('applications.job_id', jobId);
+  }
+
+  return await query;
+}

@@ -49,3 +49,22 @@ export async function getDashboardMetricsController(
     return reply.status(500).send({ error: 'Failed to fetch dashboard metrics' });
   }
 }
+
+export async function listScreeningResultsController(
+  request: FastifyRequest<{ Querystring: { job_id?: string } }>,
+  reply: FastifyReply
+) {
+  const db = request.tenantDb;
+  if (!db) {
+    return reply.status(401).send({ error: 'Unauthorized or Tenant Context Missing' });
+  }
+
+  try {
+    const { listScreeningResultsService } = await import('./recruiter.service.js');
+    const results = await listScreeningResultsService(db, request.query.job_id);
+    return reply.send(results);
+  } catch (error: any) {
+    request.log.error(error);
+    return reply.status(500).send({ error: 'Failed to fetch screening results' });
+  }
+}

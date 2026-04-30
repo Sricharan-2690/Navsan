@@ -56,6 +56,8 @@ export interface Application {
   resume_blob_url: string | null;
   audio_blob_url: string | null;
   form_data: Record<string, unknown> | null;
+  /** Snapshot of Stage 2 submission payload sent to AI (transcript, form_responses, job_details, etc.). */
+  stage2_interview_context?: Record<string, unknown> | null;
   stage: number;
   stage1_score: number | null;
   submitted_at: string;
@@ -103,4 +105,28 @@ export interface AgentResult {
   score: number;
   result: Record<string, unknown>;
   processing_time_ms?: number;
+}
+
+export interface Stage1Output {
+  /** Row from `ai_screening_results` (or null if not yet screened). */
+  ai_screening_results: Record<string, unknown> | null;
+  /** Row from `resume_parses` with JSONB columns parsed when stored as strings. */
+  resume_parses: Record<string, unknown> | null;
+  /** Fields on `candidates` updated from Stage 1 callback `sensitive_data` (location, links). */
+  candidates_sensitive_updates: {
+    location: unknown;
+    links: unknown;
+  } | null;
+  /** Stage 1-related columns on `applications`. */
+  applications_stage1_fields: {
+    status: string;
+    stage: number;
+    stage1_score: number | null;
+  };
+}
+
+/** Stage 2 persisted output: `ai_reports` + related `ai_agent_results` rows. */
+export interface Stage2Output {
+  ai_reports: Record<string, unknown>;
+  ai_agent_results: Record<string, unknown>[];
 }

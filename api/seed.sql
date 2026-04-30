@@ -39,16 +39,16 @@ INSERT INTO users (id, email, name, role) VALUES
 ('33333333-3333-3333-3333-333333333336', 'admin@acme.com', 'Acme Admin', 'admin');
 
 -- Jobs
-INSERT INTO jobs (id, title, description, requirements, department, location, match_threshold, created_by, closing_date) VALUES 
+INSERT INTO jobs (id, title, description, requirements, department, location, match_threshold, created_by, closing_date, core_skills) VALUES 
 -- Navsan Jobs
-('44444444-4444-4444-4444-444444444441', 'Senior Backend Engineer', 'Node.js/Fastify distributed systems role.', 'TypeScript, PostgreSQL, Azure', 'Engineering', 'Remote', 75, '33333333-3333-3333-3333-333333333331', '2026-05-15 23:59:59+00'),
-('44444444-4444-4444-4444-444444444442', 'Product Manager', 'Lead our core AI product initiatives.', 'Agile, SaaS experience', 'Product', 'New York, NY', 65, '33333333-3333-3333-3333-333333333332', '2026-05-30 23:59:59+00'),
-('44444444-4444-4444-4444-444444444443', 'DevOps Specialist', 'Manage infra via Bicep and Docker.', 'Docker, Azure, CI/CD', 'Engineering', 'Austin, TX', 70, '33333333-3333-3333-3333-333333333331', '2026-06-10 23:59:59+00'),
-('44444444-4444-4444-4444-444444444447', 'vinay kumar', 'Default description for vinay kumar role.', 'Default requirements', 'Engineering', 'Remote', 60, '33333333-3333-3333-3333-333333333331', '2026-12-31 23:59:59+00'),
+('44444444-4444-4444-4444-444444444441', 'Senior Backend Engineer', 'Node.js/Fastify distributed systems role.', 'TypeScript, PostgreSQL, Azure', 'Engineering', 'Remote', 75, '33333333-3333-3333-3333-333333333331', '2026-05-15 23:59:59+00', '["Node.js", "TypeScript", "PostgreSQL"]'),
+('44444444-4444-4444-4444-444444444442', 'Product Manager', 'Lead our core AI product initiatives.', 'Agile, SaaS experience', 'Product', 'New York, NY', 65, '33333333-3333-3333-3333-333333333332', '2026-05-30 23:59:59+00', NULL),
+('44444444-4444-4444-4444-444444444443', 'DevOps Specialist', 'Manage infra via Bicep and Docker.', 'Docker, Azure, CI/CD', 'Engineering', 'Austin, TX', 70, '33333333-3333-3333-3333-333333333331', '2026-06-10 23:59:59+00', NULL),
+('44444444-4444-4444-4444-444444444447', 'vinay kumar', 'Default description for vinay kumar role.', 'Default requirements', 'Engineering', 'Remote', 60, '33333333-3333-3333-3333-333333333331', '2026-12-31 23:59:59+00', NULL),
 -- Acme Jobs
-('44444444-4444-4444-4444-444444444444', 'Marketing Lead', 'Drive engagement and growth.', 'SEO, Content Strategy', 'Marketing', 'London, UK', 60, '33333333-3333-3333-3333-333333333334', '2026-07-01 23:59:59+00'),
-('44444444-4444-4444-4444-444444444445', 'Frontend Developer', 'Build React SPAs.', 'React, Redux, CSS', 'Engineering', 'Remote', 70, '33333333-3333-3333-3333-333333333335', '2026-08-01 23:59:59+00'),
-('44444444-4444-4444-4444-444444444446', 'Sales Executive', 'Close B2B enterprise deals.', 'Salesforce, B2B', 'Sales', 'Chicago, IL', 55, '33333333-3333-3333-3333-333333333334', '2026-04-30 23:59:59+00');
+('44444444-4444-4444-4444-444444444444', 'Marketing Lead', 'Drive engagement and growth.', 'SEO, Content Strategy', 'Marketing', 'London, UK', 60, '33333333-3333-3333-3333-333333333334', '2026-07-01 23:59:59+00', NULL),
+('44444444-4444-4444-4444-444444444445', 'Frontend Developer', 'Build React SPAs.', 'React, Redux, CSS', 'Engineering', 'Remote', 70, '33333333-3333-3333-3333-333333333335', '2026-08-01 23:59:59+00', NULL),
+('44444444-4444-4444-4444-444444444446', 'Sales Executive', 'Close B2B enterprise deals.', 'Salesforce, B2B', 'Sales', 'Chicago, IL', 55, '33333333-3333-3333-3333-333333333334', '2026-04-30 23:59:59+00', NULL);
 
 -- 4. CANDIDATES & APPLICATIONS
 -- Candidates

@@ -1,7 +1,8 @@
 import { FastifyInstance } from 'fastify';
 import {
   createJobController, listJobsController, getJobController,
-  updateJobController, closeJobController, getJobCandidatesController
+  updateJobController, closeJobController, getJobCandidatesController,
+  getJobQuestionsController
 } from './jobs.controller.js';
 import { tenantContextMiddleware } from '../../middleware/tenantContext.js';
 import { authGuard } from '../../middleware/authGuard.js';
@@ -208,4 +209,22 @@ export async function jobsRoutes(app: FastifyInstance) {
       params: { type: 'object', properties: { id: { type: 'string', format: 'uuid', description: 'Job UUID' } }, required: ['id'] },
     }
   }, getJobCandidatesController);
+
+  app.get<{ Params: { id: string } }>('/jobs/:id/questions', {
+    preHandler: [tenantContextMiddleware, authGuard],
+    schema: {
+      tags: ['Jobs'],
+      summary: 'Get the generated question pool for a specific job',
+      security: [{ bearerAuth: [] }, { tenantId: [] }],
+      headers: {
+        type: 'object',
+        properties: {
+          'x-tenant-id': { type: 'string' },
+          authorization: { type: 'string', description: 'Bearer <token>' },
+        },
+        required: ['x-tenant-id'],
+      },
+      params: { type: 'object', properties: { id: { type: 'string', format: 'uuid', description: 'Job UUID' } }, required: ['id'] },
+    }
+  }, getJobQuestionsController);
 }

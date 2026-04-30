@@ -21,3 +21,5 @@ export const resumeScreenQueue = new Queue('resume-screen', { connection, defaul
 export const fullAnalysisQueue  = new Queue('full-analysis',  { connection, defaultJobOptions });
 export const sendEmailQueue     = new Queue('send-email',     { connection, defaultJobOptions });
 export const schedulerQueue     = new Queue('scheduler',      { connection });
+export const generateQuestionsQueue = new Queue('generate-questions', { connection, defaultJobOptions });
+

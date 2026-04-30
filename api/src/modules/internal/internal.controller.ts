@@ -130,7 +130,21 @@ export async function internalCallbackController(request: FastifyRequest, reply:
 
   // ─── STAGE 2: Full Analysis Callback ────────────────────────────────────────
   if (body.stage === 2) {
-    const { processing_uuid, final_report_json, jd_match_result, risk_result, gate_decision, pipeline_status, timing } = body;
+    const {
+      processing_uuid,
+      final_report_json,
+      jd_match_result,
+      risk_result,
+      gate_decision,
+      pipeline_status,
+      timing,
+      // Real agent field names from the Python pipeline
+      consistency_checker_output,
+      risk_analyzer_output,
+      career_progression_output,
+      depth_analyzer_output,
+      skills_assessor_output,
+    } = body;
 
     // 1. Resolve PII from Redis — includes tenant_db_name
     const pii = await getMaskedId(processing_uuid);
@@ -142,12 +156,13 @@ export async function internalCallbackController(request: FastifyRequest, reply:
     const { application_id, tenant_db_name } = pii;
     const tenantDb = tenant_db_name ? getTenantDb(tenant_db_name) : db;
 
-    // Extract metrics
-    const overallScoreRaw = final_report_json?.evaluation_summary?.overall_score || 0;
+    // 2. Extract metrics (null-safe for SKIP_LLM)
+    const overallScoreRaw = final_report_json?.evaluation_summary?.overall_score ?? 0;
     const overallScore = Math.round(overallScoreRaw * 100);
-    const jdMatchScore = jd_match_result?.match_score || null;
-    const riskScore = risk_result?.risk_score || null;
+    const jdMatchScore = jd_match_result?.match_score ?? null;
+    const riskScore = risk_result?.risk_score ?? null;
     const finalRecommendation = final_report_json?.final_decision?.decision || 'unknown';
+    const confidenceLevel = final_report_json?.signal_quality?.overall_signal_strength || 'unknown';
 
     // 3. Save AI report
     const [report] = await tenantDb('ai_reports').insert({
@@ -158,34 +173,101 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       gate_decision: gate_decision || 'unknown',
       pipeline_status: pipeline_status || 'unknown',
       final_recommendation: finalRecommendation,
-      confidence_level: 'high', // can be dynamic based on signal_quality
+      confidence_level: confidenceLevel,
       combined_report: final_report_json || {},
       timing_metadata: timing || {},
       raw_output: body,
+      processing_time_ms: timing?.total_time_ms || null,
       llm_provider: final_report_json?.metadata?.provider || 'unknown',
     }).returning('id');
 
-    // 4. Save individual agent results dynamically
+    // 4. Save individual agent results — using REAL field names from Python pipeline
     const agentInserts: any[] = [];
-    
-    // Explicit mappings for known agent blocks
-    if (body.agent_1_output) {
-      agentInserts.push({ report_id: report.id, agent_name: 'consistency_checker', result: body.agent_1_output, score: null });
-    }
-    if (body.agent_2_output) {
-      agentInserts.push({ report_id: report.id, agent_name: 'depth_analyzer', result: body.agent_2_output, score: Math.round((body.agent_2_output.overall_score || 0) * 100) });
-    }
-    if (body.agent_3_output) {
-      agentInserts.push({ report_id: report.id, agent_name: 'risk_analyzer_llm', result: body.agent_3_output, score: Math.round((body.agent_3_output.credibility_score || 0) * 100) });
-    }
-    if (body.agent_4_output) {
-      agentInserts.push({ report_id: report.id, agent_name: 'career_progression', result: body.agent_4_output, score: Math.round((body.agent_4_output.domain_consistency?.score || 0) * 100) });
-    }
+
+    // Tier 1 agents (always present in both RUN_LLM and SKIP_LLM)
     if (jd_match_result) {
-      agentInserts.push({ report_id: report.id, agent_name: 'jd_matcher', result: jd_match_result, score: Math.round(jdMatchScore * 100) });
+      agentInserts.push({
+        report_id: report.id,
+        agent_name: 'jd_matcher',
+        result: jd_match_result,
+        score: jdMatchScore != null ? Math.round(jdMatchScore * 100) : null,
+        confidence_score: jd_match_result.confidence != null ? Math.round(jd_match_result.confidence * 100) : null,
+        processing_time_ms: timing?.jd_matcher || null,
+      });
     }
+
     if (risk_result) {
-      agentInserts.push({ report_id: report.id, agent_name: 'risk_analyzer', result: risk_result, score: Math.round((1 - riskScore) * 100) }); // Inverse risk for score
+      agentInserts.push({
+        report_id: report.id,
+        agent_name: 'risk_analyzer',
+        result: risk_result,
+        score: riskScore != null ? Math.round((1 - riskScore) * 100) : null,
+        confidence_score: risk_result.confidence != null ? Math.round(risk_result.confidence * 100) : null,
+        processing_time_ms: timing?.risk_analyzer || null,
+      });
+    }
+
+    // LLM agents (only present when gate_decision === 'RUN_LLM')
+    if (consistency_checker_output) {
+      agentInserts.push({
+        report_id: report.id,
+        agent_name: 'consistency_checker',
+        result: consistency_checker_output,
+        score: consistency_checker_output.confidence_score != null ? Math.round(consistency_checker_output.confidence_score * 100) : null,
+        reasoning_chain: consistency_checker_output.reasoning || null,
+        confidence_score: consistency_checker_output.confidence_score != null ? Math.round(consistency_checker_output.confidence_score * 100) : null,
+        llm_metadata: consistency_checker_output.llm_metadata || null,
+        processing_time_ms: timing?.consistency_checker || null,
+      });
+    }
+
+    if (risk_analyzer_output) {
+      agentInserts.push({
+        report_id: report.id,
+        agent_name: 'risk_analyzer_llm',
+        result: risk_analyzer_output,
+        score: risk_analyzer_output.credibility_score != null ? Math.round(risk_analyzer_output.credibility_score * 100) : null,
+        reasoning_chain: risk_analyzer_output.reasoning || null,
+        confidence_score: risk_analyzer_output.confidence_score != null ? Math.round(risk_analyzer_output.confidence_score * 100) : null,
+        llm_metadata: risk_analyzer_output.llm_metadata || null,
+        processing_time_ms: timing?.risk_analyzer_llm || null,
+      });
+    }
+
+    if (career_progression_output) {
+      agentInserts.push({
+        report_id: report.id,
+        agent_name: 'career_progression',
+        result: career_progression_output,
+        score: career_progression_output.domain_consistency?.score != null ? Math.round(career_progression_output.domain_consistency.score * 100) : null,
+        reasoning_chain: career_progression_output.reasoning || null,
+        confidence_score: career_progression_output.confidence_score != null ? Math.round(career_progression_output.confidence_score * 100) : null,
+        llm_metadata: career_progression_output.llm_metadata || null,
+        processing_time_ms: timing?.career_progression || null,
+      });
+    }
+
+    if (depth_analyzer_output) {
+      agentInserts.push({
+        report_id: report.id,
+        agent_name: 'depth_analyzer',
+        result: depth_analyzer_output,
+        score: depth_analyzer_output.overall_depth != null ? Math.round(depth_analyzer_output.overall_depth * 100) : null,
+        reasoning_chain: depth_analyzer_output.reasoning || null,
+        confidence_score: depth_analyzer_output.confidence_score != null ? Math.round(depth_analyzer_output.confidence_score * 100) : null,
+        llm_metadata: depth_analyzer_output.llm_metadata || null,
+        processing_time_ms: timing?.depth_analyzer || null,
+      });
+    }
+
+    if (skills_assessor_output) {
+      agentInserts.push({
+        report_id: report.id,
+        agent_name: 'skills_assessor',
+        result: skills_assessor_output,
+        score: skills_assessor_output.evaluation_summary?.overall_score != null ? Math.round(skills_assessor_output.evaluation_summary.overall_score * 100) : null,
+        processing_time_ms: timing?.skills_assessor || null,
+      });
     }
 
     if (agentInserts.length > 0) {
@@ -197,10 +279,49 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       .where({ id: application_id })
       .update({ status: 'review_ready', updated_at: tenantDb.fn.now() });
 
-    request.log.info(`[Callback] Stage 2 complete → app ${application_id} is review_ready (score: ${overallScore})`);
+    request.log.info(`[Callback] Stage 2 complete (${gate_decision}) → app ${application_id} is review_ready (score: ${overallScore})`);
 
     return reply.send({ status: 'ok' });
   }
 
   return reply.status(400).send({ error: 'Invalid stage' });
+}
+
+export async function internalQuestionsCallbackController(request: FastifyRequest, reply: FastifyReply) {
+  const body = request.body as any;
+  const { job_id, tenant_db_name, questions } = body;
+
+  request.log.info({ job_id, questions_count: questions?.length }, '[Callback] Received generated questions');
+  console.dir(questions, { depth: null, colors: true });
+
+  if (!job_id || !questions || !Array.isArray(questions)) {
+    return reply.status(400).send({ error: 'Missing required fields: job_id or questions array' });
+  }
+
+  try {
+    const tenantDb = getTenantDb(tenant_db_name || 'talentbridge_master');
+    
+    // Upsert the questions into the job_question_pools table
+    const existingPool = await tenantDb('job_question_pools').where({ job_id }).first();
+    
+    if (existingPool) {
+      await tenantDb('job_question_pools')
+        .where({ job_id })
+        .update({
+          questions: JSON.stringify(questions),
+          updated_at: tenantDb.fn.now()
+        });
+    } else {
+      await tenantDb('job_question_pools').insert({
+        job_id,
+        questions: JSON.stringify(questions)
+      });
+    }
+
+    request.log.info({ job_id }, '[Callback] Successfully saved questions pool');
+    return reply.send({ status: 'ok' });
+  } catch (error: any) {
+    request.log.error({ job_id, err: error.message }, '[Callback] Error saving questions pool');
+    return reply.status(500).send({ error: 'Internal server error while saving questions' });
+  }
 }

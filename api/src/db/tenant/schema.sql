@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS applications (
     resume_blob_url TEXT,
     audio_blob_url TEXT,
     form_data JSONB,
+    stage2_interview_context JSONB,
     stage INTEGER DEFAULT 1,
     stage1_score INTEGER CHECK (stage1_score BETWEEN 0 AND 100),
     is_active BOOLEAN DEFAULT TRUE,

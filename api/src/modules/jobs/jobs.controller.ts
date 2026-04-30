@@ -5,6 +5,7 @@ import {
   updateJobService, closeJobService, getJobCandidatesService,
   formatJobResponse
 } from './jobs.service.js';
+import { generateQuestionsQueue } from '../../queue/bullmq.js';
 
 export async function createJobController(
   request: FastifyRequest<{ Body: JobInput | JobPostingInput }>,
@@ -43,6 +44,16 @@ export async function createJobController(
   }
 
   const job = await createJobService(db, jobData, user.id);
+
+  if (generateQuestionsQueue) {
+    await generateQuestionsQueue.add('generate-questions', {
+      job_id: job.id,
+      tenant_id: request.tenant?.id,
+      tenant_db_name: request.tenant?.db_name,
+      job_details: formatJobResponse(job)
+    });
+  }
+
   return reply.status(201).send(job);
 }
 
@@ -156,5 +167,26 @@ export async function getJobCandidatesController(
   return reply.send({
     count: candidates.length,
     candidates
+  });
+}
+
+export async function getJobQuestionsController(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply
+) {
+  const db = request.tenantDb;
+  if (!db) return reply.status(401).send({ error: 'Unauthorized' });
+
+  const pool = await db('job_question_pools').where({ job_id: request.params.id }).first();
+  if (!pool) {
+    return reply.status(404).send({ error: 'No question pool found for this job. Questions may still be generating.' });
+  }
+
+  return reply.send({
+    job_id: request.params.id,
+    questions_count: Array.isArray(pool.questions) ? pool.questions.length : 0,
+    questions: pool.questions,
+    created_at: pool.created_at,
+    updated_at: pool.updated_at
   });
 }
