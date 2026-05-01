@@ -116,34 +116,51 @@ export async function internalCallbackController(request: FastifyRequest, reply:
     const overallScore = Math.round(overallScoreRaw * 100);
     const jdMatchScore = jd_match_result?.match_score ?? null;
     const riskScore = risk_result?.risk_score ?? null;
-    const finalRecommendation = final_report_json?.final_decision?.decision || 'unknown';
     const confidenceLevel = final_report_json?.signal_quality?.overall_signal_strength || 'unknown';
 
-    // 3. Save AI report
+    // 3. Build combined_report. Per LLD Section 2.3, ai_reports stores only
+    // structured numeric/categorical fields as columns; everything else lives
+    // here. Fold the orchestrator metadata that used to have its own columns
+    // (gate_decision, pipeline_status, jd/risk scalars, raw callback, timing)
+    // into this JSONB so the data isn't lost.
+    const combinedReport = {
+      ...(final_report_json || {}),
+      orchestrator: {
+        gate_decision: gate_decision || 'unknown',
+        pipeline_status: pipeline_status || 'unknown',
+        jd_match_score: jdMatchScore,
+        risk_score: riskScore,
+        timing: timing || {},
+      },
+      raw_callback: body,
+    };
+
+    // 4. Save AI report (LLD-only columns)
     const [report] = await tenantDb('ai_reports').insert({
       application_id,
       overall_score: overallScore,
-      jd_match_score: jdMatchScore,
-      risk_score: riskScore,
-      gate_decision: gate_decision || 'unknown',
-      pipeline_status: pipeline_status || 'unknown',
-      final_recommendation: finalRecommendation,
       confidence_level: confidenceLevel,
-      combined_report: final_report_json || {},
-      timing_metadata: timing || {},
-      raw_output: body,
+      combined_report: combinedReport,
       processing_time_ms: timing?.total_time_ms || null,
       llm_provider: final_report_json?.metadata?.provider || 'unknown',
     }).returning('id');
 
-    // 4. Save individual agent results — using REAL field names from Python pipeline
+    // 5. Save individual agent results — using REAL field names from Python pipeline.
+    // Every row carries agent_version per LLD Section 2.3 (default '1.0' until we
+    // start versioning prompts/models per-agent).
+    //
+    // The orchestrator returns {} for LLM agent outputs that didn't run (e.g.
+    // SKIP_LLM path), and {} is truthy in JS — guard each insert on actual
+    // content so we don't pollute ai_agent_results with empty rows.
+    const hasContent = (o: any): boolean =>
+      o != null && typeof o === 'object' && Object.keys(o).length > 0;
     const agentInserts: any[] = [];
 
     // Tier 1 agents (always present in both RUN_LLM and SKIP_LLM)
-    // LLD requires every agent — local NLP and LLM — to persist reasoning_chain
-    // for EU AI Act traceability. The local agents don't emit a narrative field,
-    // so we compose one from their structured outputs here.
-    if (jd_match_result) {
+    // EU AI Act traceability: every agent — local NLP and LLM — persists a
+    // reasoning_chain. Local agents don't emit a narrative field, so we compose
+    // one from their structured outputs here.
+    if (hasContent(jd_match_result)) {
       const matched = jd_match_result.matched_required || [];
       const missing = jd_match_result.missing_required || [];
       const required = jd_match_result.required_skills || [];
@@ -156,6 +173,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       agentInserts.push({
         report_id: report.id,
         agent_name: 'jd_matcher',
+        agent_version: '1.0',
         result: jd_match_result,
         score: jdMatchScore != null ? Math.round(jdMatchScore * 100) : null,
         reasoning_chain: reasoningParts.join(' '),
@@ -164,7 +182,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       });
     }
 
-    if (risk_result) {
+    if (hasContent(risk_result)) {
       const score = risk_result.risk_score ?? 0;
       const signals = risk_result.risk_signals || [];
       const reasoning = signals.length === 0
@@ -173,6 +191,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       agentInserts.push({
         report_id: report.id,
         agent_name: 'risk_analyzer',
+        agent_version: '1.0',
         result: risk_result,
         score: riskScore != null ? Math.round((1 - riskScore) * 100) : null,
         reasoning_chain: reasoning,
@@ -182,10 +201,11 @@ export async function internalCallbackController(request: FastifyRequest, reply:
     }
 
     // LLM agents (only present when gate_decision === 'RUN_LLM')
-    if (consistency_checker_output) {
+    if (hasContent(consistency_checker_output)) {
       agentInserts.push({
         report_id: report.id,
         agent_name: 'consistency_checker',
+        agent_version: '1.0',
         result: consistency_checker_output,
         score: consistency_checker_output.confidence_score != null ? Math.round(consistency_checker_output.confidence_score * 100) : null,
         reasoning_chain: consistency_checker_output.reasoning || null,
@@ -195,10 +215,11 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       });
     }
 
-    if (risk_analyzer_output) {
+    if (hasContent(risk_analyzer_output)) {
       agentInserts.push({
         report_id: report.id,
         agent_name: 'risk_analyzer_llm',
+        agent_version: '1.0',
         result: risk_analyzer_output,
         score: risk_analyzer_output.credibility_score != null ? Math.round(risk_analyzer_output.credibility_score * 100) : null,
         reasoning_chain: risk_analyzer_output.reasoning || null,
@@ -208,10 +229,11 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       });
     }
 
-    if (career_progression_output) {
+    if (hasContent(career_progression_output)) {
       agentInserts.push({
         report_id: report.id,
         agent_name: 'career_progression',
+        agent_version: '1.0',
         result: career_progression_output,
         score: career_progression_output.domain_consistency?.score != null ? Math.round(career_progression_output.domain_consistency.score * 100) : null,
         reasoning_chain: career_progression_output.reasoning || null,
@@ -221,10 +243,11 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       });
     }
 
-    if (depth_analyzer_output) {
+    if (hasContent(depth_analyzer_output)) {
       agentInserts.push({
         report_id: report.id,
         agent_name: 'depth_analyzer',
+        agent_version: '1.0',
         result: depth_analyzer_output,
         score: depth_analyzer_output.overall_depth != null ? Math.round(depth_analyzer_output.overall_depth * 100) : null,
         reasoning_chain: depth_analyzer_output.reasoning || null,
@@ -234,7 +257,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       });
     }
 
-    if (skills_assessor_output) {
+    if (hasContent(skills_assessor_output)) {
       // skills_assessor (Agent 3) is the final synthesis — it returns the full
       // report shape rather than the {reasoning, confidence_score, llm_metadata}
       // triple the other LLM agents emit. Compose those fields from its outputs
@@ -258,6 +281,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       agentInserts.push({
         report_id: report.id,
         agent_name: 'skills_assessor',
+        agent_version: '1.0',
         result: skills_assessor_output,
         score: summary.overall_score != null ? Math.round(summary.overall_score * 100) : null,
         reasoning_chain: reasoningParts.length ? reasoningParts.join(' | ') : null,
@@ -271,7 +295,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       await tenantDb('ai_agent_results').insert(agentInserts);
     }
 
-    // 5. Update application status to review_ready
+    // 6. Update application status to review_ready
     await tenantDb('applications')
       .where({ id: application_id })
       .update({ status: 'review_ready', updated_at: tenantDb.fn.now() });
