@@ -140,23 +140,42 @@ export async function internalCallbackController(request: FastifyRequest, reply:
     const agentInserts: any[] = [];
 
     // Tier 1 agents (always present in both RUN_LLM and SKIP_LLM)
+    // LLD requires every agent — local NLP and LLM — to persist reasoning_chain
+    // for EU AI Act traceability. The local agents don't emit a narrative field,
+    // so we compose one from their structured outputs here.
     if (jd_match_result) {
+      const matched = jd_match_result.matched_required || [];
+      const missing = jd_match_result.missing_required || [];
+      const required = jd_match_result.required_skills || [];
+      const coverage = jd_match_result.skill_coverage ?? 0;
+      const score = jd_match_result.match_score ?? 0;
+      const reasoningParts = [`Matched ${matched.length}/${required.length} required skills via semantic similarity.`];
+      if (matched.length) reasoningParts.push(`Matched: ${matched.slice(0, 8).join(', ')}.`);
+      if (missing.length) reasoningParts.push(`Missing: ${missing.slice(0, 8).join(', ')}.`);
+      reasoningParts.push(`Skill coverage: ${coverage.toFixed(2)}. Match score: ${score.toFixed(2)}.`);
       agentInserts.push({
         report_id: report.id,
         agent_name: 'jd_matcher',
         result: jd_match_result,
         score: jdMatchScore != null ? Math.round(jdMatchScore * 100) : null,
+        reasoning_chain: reasoningParts.join(' '),
         confidence_score: jd_match_result.confidence != null ? Math.round(jd_match_result.confidence * 100) : null,
         processing_time_ms: timing?.jd_matcher || null,
       });
     }
 
     if (risk_result) {
+      const score = risk_result.risk_score ?? 0;
+      const signals = risk_result.risk_signals || [];
+      const reasoning = signals.length === 0
+        ? `No risk signals detected. Risk score: ${score.toFixed(2)} (low).`
+        : `Detected ${signals.length} risk signal(s): ${signals.slice(0, 6).map((s: any) => s.signal_type || s.type || 'unknown').join(', ')}. Risk score: ${score.toFixed(2)}.`;
       agentInserts.push({
         report_id: report.id,
         agent_name: 'risk_analyzer',
         result: risk_result,
         score: riskScore != null ? Math.round((1 - riskScore) * 100) : null,
+        reasoning_chain: reasoning,
         confidence_score: risk_result.confidence != null ? Math.round(risk_result.confidence * 100) : null,
         processing_time_ms: timing?.risk_analyzer || null,
       });
@@ -216,11 +235,34 @@ export async function internalCallbackController(request: FastifyRequest, reply:
     }
 
     if (skills_assessor_output) {
+      // skills_assessor (Agent 3) is the final synthesis — it returns the full
+      // report shape rather than the {reasoning, confidence_score, llm_metadata}
+      // triple the other LLM agents emit. Compose those fields from its outputs
+      // so ai_agent_results stays uniform per LLD (EU AI Act traceability).
+      const breakdown = skills_assessor_output.score_breakdown || {};
+      const summary = skills_assessor_output.evaluation_summary || {};
+      const decision = skills_assessor_output.final_decision || {};
+      const reasoningParts = [
+        summary.summary_statement,
+        breakdown.core_skills?.reasoning && `Core skills: ${breakdown.core_skills.reasoning}`,
+        breakdown.experience_relevance?.reasoning && `Experience: ${breakdown.experience_relevance.reasoning}`,
+        breakdown.domain_knowledge?.reasoning && `Domain: ${breakdown.domain_knowledge.reasoning}`,
+        breakdown.communication?.reasoning && `Communication: ${breakdown.communication.reasoning}`,
+        breakdown.behavioral_fit?.reasoning && `Behavioral: ${breakdown.behavioral_fit.reasoning}`,
+        decision.hiring_manager_note,
+      ].filter(Boolean) as string[];
+      // Agent emits a categorical confidence ('high'/'medium'/'low'); persist as
+      // the same 0–100 scale the other agents use.
+      const confidenceMap: Record<string, number> = { high: 90, medium: 70, low: 50 };
+      const confidenceLabel = (summary.confidence || '').toString().toLowerCase();
       agentInserts.push({
         report_id: report.id,
         agent_name: 'skills_assessor',
         result: skills_assessor_output,
-        score: skills_assessor_output.evaluation_summary?.overall_score != null ? Math.round(skills_assessor_output.evaluation_summary.overall_score * 100) : null,
+        score: summary.overall_score != null ? Math.round(summary.overall_score * 100) : null,
+        reasoning_chain: reasoningParts.length ? reasoningParts.join(' | ') : null,
+        confidence_score: confidenceMap[confidenceLabel] ?? null,
+        llm_metadata: skills_assessor_output.metadata || null,
         processing_time_ms: timing?.skills_assessor || null,
       });
     }

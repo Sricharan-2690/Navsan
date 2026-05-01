@@ -39,8 +39,11 @@ FROM python:3.11-slim
 WORKDIR /app
 
 # Install runtime dependencies only
+# ffmpeg is required by src/services/transcriber.py to normalize browser audio
+# (WebM/Opus, OGG, MP4/AAC) to 16 kHz mono PCM WAV before Azure Speech ingest.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy Python packages from builder

@@ -78,12 +78,18 @@ export const fullAnalysisWorker = new Worker(
     const tenantDbName = d.tenantDbName ?? d.tenant_db_name;
     const jobId = d.jobId ?? d.job_id;
     const audioBlobUrl = d.audioBlobUrl ?? d.audio_blob_url;
+    const resumeBlobUrl = d.resumeBlobUrl ?? d.resume_blob_url;
     const nonSensitiveData = d.nonSensitiveData ?? d.non_sensitive_data;
-    const formData = d.formData ?? d.form_responses;
+    const formData = d.formData ?? d.form_responses ?? d.form_data;
     const jobDescription = d.jobDescription ?? d.job_description;
     const jobDetails = d.jobDetails ?? d.job_details;
     const transcript = d.transcript;
     const callbackUrl = d.callbackUrl ?? d.callback_url;
+
+    // DB stores bare blob URLs — mint fresh SAS tokens per dispatch (same pattern
+    // as the resume-screen worker) so retries past the SAS lifetime still work.
+    const signedAudioUrl = audioBlobUrl ? generateReadSasForUrl(audioBlobUrl) : audioBlobUrl;
+    const signedResumeUrl = resumeBlobUrl ? generateReadSasForUrl(resumeBlobUrl) : resumeBlobUrl;
 
     analysisLog.info({ processingUuid, attempt: job.attemptsMade + 1, total: job.opts.attempts }, 'Dispatching to AI pipeline');
     // Same snake_case convention as the screen worker — Python side won't accept camelCase.
@@ -92,7 +98,8 @@ export const fullAnalysisWorker = new Worker(
       tenant_id: tenantId,
       tenant_db_name: tenantDbName,
       job_id: jobId,
-      audio_blob_url: audioBlobUrl,
+      audio_blob_url: signedAudioUrl,
+      resume_blob_url: signedResumeUrl,
       non_sensitive_data: nonSensitiveData,
       form_data: formData,
       job_description: jobDescription,

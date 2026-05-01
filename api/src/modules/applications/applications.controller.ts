@@ -366,10 +366,12 @@ export async function submitAudioController(
       return reply.status(400).send({ error: 'Audio exceeds maximum size of 10MB' });
     }
 
-    const jobIdForPath = applicationRow.job_id;
+    // LLD blob layout: {tenant_id}/applications/{application_id}/audio/{recording_id}.{ext}
+    // Earlier code used {tenant_id}/{job_id}/audio/... — divergence from LLD that
+    // would break the GDPR erasure plan ("delete by tenant/applications/<app_id>").
     const ext = audioMime.includes('webm') ? 'webm' : audioMime.includes('ogg') ? 'ogg' : 'mp3';
     const filename = `${session.application_id}_response.${ext}`;
-    const path = `${request.tenant?.id}/${jobIdForPath}/audio/${filename}`;
+    const path = `${request.tenant?.id}/applications/${session.application_id}/audio/${filename}`;
     audioBlobUrl = await uploadBlob(audioBuffer, path, audioMime);
   }
 
@@ -415,18 +417,23 @@ export async function submitAudioController(
   });
 
   if (fullAnalysisQueue) {
+    // snake_case payload to match Stage 1's resume-screen producer; the worker
+    // also accepts camelCase but we want one canonical convention.
     await fullAnalysisQueue.add('analyze-candidate', {
-      processingUuid: processing_uuid,
-      tenantId: request.tenant?.id,
-      tenantDbName: request.tenant?.db_name,
-      jobId: jobId,
-      nonSensitiveData: nonSensitiveData,
-      audioBlobUrl: audioBlobUrl,
-      formData: formResponses,
-      jobDescription: job?.description ?? null,
-      jobDetails,
+      processing_uuid,
+      tenant_id: request.tenant?.id,
+      tenant_db_name: request.tenant?.db_name,
+      job_id: jobId,
+      // Stage 2 needs the resume to populate the orchestrator's resume_text;
+      // the AI pipeline downloads + parses it the same way Stage 1 does.
+      resume_blob_url: applicationRow.resume_blob_url,
+      audio_blob_url: audioBlobUrl,
+      non_sensitive_data: nonSensitiveData,
+      form_data: formResponses,
+      job_description: job?.description ?? null,
+      job_details: jobDetails,
       transcript,
-      callbackUrl: `${process.env.BASE_URL || 'http://localhost:3000'}/v1/internal/callback`
+      callback_url: `${process.env.BASE_URL || 'http://localhost:3000'}/v1/internal/callback`,
     });
   }
 
@@ -496,18 +503,18 @@ export async function triggerAnalysisController(
 
   if (fullAnalysisQueue) {
     await fullAnalysisQueue.add('full-analysis', {
-      processingUuid: processing_uuid,
-      tenantId: request.tenant?.id,
-      tenantDbName: request.tenant?.db_name,
-      jobId: applicationData.application.job_id,
-      audioBlobUrl: applicationData.application.audio_blob_url,
-      resumeBlobUrl: applicationData.application.resume_blob_url,
-      formData: applicationData.application.form_data || {},
-      jobDescription: job?.description ?? null,
-      jobDetails,
+      processing_uuid,
+      tenant_id: request.tenant?.id,
+      tenant_db_name: request.tenant?.db_name,
+      job_id: applicationData.application.job_id,
+      audio_blob_url: applicationData.application.audio_blob_url,
+      resume_blob_url: applicationData.application.resume_blob_url,
+      form_data: applicationData.application.form_data || {},
+      job_description: job?.description ?? null,
+      job_details: jobDetails,
       transcript,
-      nonSensitiveData: applicationData.stage1_output?.non_sensitive_data || null,
-      callbackUrl: `${process.env.BASE_URL || 'http://localhost:3000'}/v1/internal/callback`,
+      non_sensitive_data: applicationData.stage1_output?.non_sensitive_data || null,
+      callback_url: `${process.env.BASE_URL || 'http://localhost:3000'}/v1/internal/callback`,
     });
   }
 
