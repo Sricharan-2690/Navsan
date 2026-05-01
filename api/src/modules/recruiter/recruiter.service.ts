@@ -125,22 +125,22 @@ export async function getDashboardMetricsService(db: Knex, jobId?: string): Prom
 }
 
 export async function listScreeningResultsService(db: Knex, jobId?: string) {
-  const query = db('ai_screening_results')
-    .join('applications', 'ai_screening_results.application_id', 'applications.id')
+  // Stage 1 score lives on applications.stage1_score per LLD Section 5.1.
+  const query = db('applications')
     .join('candidates', 'applications.candidate_id', 'candidates.id')
     .join('jobs', 'applications.job_id', 'jobs.id')
+    .whereNotNull('applications.stage1_score')
     .select(
-      'ai_screening_results.id',
-      'ai_screening_results.application_id',
-      'ai_screening_results.score',
-      'ai_screening_results.description',
-      'ai_screening_results.created_at',
+      'applications.id as application_id',
+      'applications.stage1_score as score',
+      'applications.status',
+      'applications.submitted_at as created_at',
       'candidates.name as candidate_name',
       'candidates.email as candidate_email',
       'jobs.title as job_title',
-      'jobs.id as job_id'
+      'jobs.id as job_id',
     )
-    .orderBy('ai_screening_results.created_at', 'desc');
+    .orderBy('applications.submitted_at', 'desc');
 
   if (jobId) {
     query.where('applications.job_id', jobId);

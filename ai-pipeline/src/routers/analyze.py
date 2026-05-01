@@ -6,8 +6,8 @@ Runs all 6 agents for comprehensive candidate evaluation.
 Implements async processing with callback pattern.
 """
 from fastapi import APIRouter, HTTPException, BackgroundTasks
-from pydantic import BaseModel
-from typing import Dict, Any, List, Optional
+from pydantic import BaseModel, ConfigDict
+from typing import Dict, Any, Optional
 import logging
 
 logger = logging.getLogger(__name__)
@@ -16,22 +16,25 @@ router = APIRouter()
 
 
 class AnalyzeRequest(BaseModel):
-    """
-    Request model for Stage 2 full analysis.
-    
-    This matches the Stage 2 input format from the backend.
-    """
-    stage: int  # Must be 2
-    processingUuid: str  # Unique identifier for this processing request
-    tenantId: str
-    tenantDbName: str
-    jobId: str
-    audioBlobUrl: Optional[str] = None
-    callbackUrl: str
-    nonSensitiveData: Dict[str, Any]  # Contains summary, skills, experience, etc.
-    formData: Optional[Dict[str, Any]] = None
-    jobDescription: str
-    transcript: Dict[str, Any]  # Contains questions array
+    # Stay snake_case to match screen.py and the bridge worker payload.
+    # Most fields are optional because Stage 2 dispatches happen in different
+    # contexts (full audio submission vs manual recruiter retrigger) and not
+    # every caller has every field.
+    model_config = ConfigDict(populate_by_name=True)
+
+    processing_uuid: str
+    tenant_id: Optional[str] = None
+    tenant_db_name: Optional[str] = None
+    job_id: Optional[str] = None
+    callback_url: Optional[str] = None
+    job_description: Optional[str] = None
+    audio_blob_url: Optional[str] = None
+    resume_blob_url: Optional[str] = None
+    non_sensitive_data: Optional[Dict[str, Any]] = None
+    form_data: Optional[Dict[str, Any]] = None
+    job_details: Optional[Dict[str, Any]] = None
+    transcript: Optional[Dict[str, Any]] = None
+    stage: Optional[int] = 2
 
 
 class AnalyzeResponse(BaseModel):
@@ -67,42 +70,30 @@ async def analyze_candidate(request: AnalyzeRequest, background_tasks: Backgroun
     Returns:
         202 Accepted with processing status
     """
-    logger.info(f"Received Stage 2 analysis request (UUID: {request.processingUuid})")
-    logger.debug(f"Request payload keys: {list(request.dict().keys())}")
-    
+    logger.info(f"Received Stage 2 analysis request (UUID: {request.processing_uuid})")
+
     try:
-        # Validate Stage 2 input
-        from ..utils.input_adapter import validate_stage2_input
-        
-        is_valid, error_msg = validate_stage2_input(request.dict())
-        if not is_valid:
-            logger.error(f"Stage 2 validation failed: {error_msg}")
-            raise HTTPException(status_code=400, detail=error_msg)
-        
-        # Import task manager
         from ..services.task_manager import task_manager
-        
-        # Create async task with Stage 2 payload
+
         task_id = task_manager.create_task(
-            processing_uuid=request.processingUuid,
+            processing_uuid=request.processing_uuid,
             task_type="analyze",
             payload=request.dict()
         )
-        
-        # Schedule background processing
+
         background_tasks.add_task(_process_analysis_task, task_id)
-        
+
         return AnalyzeResponse(
-            processing_uuid=request.processingUuid,
+            processing_uuid=request.processing_uuid,
             status="accepted",
             message="Stage 2 analysis request accepted for processing",
             estimated_completion_seconds=120
         )
-        
+
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to accept analysis request {request.processingUuid}: {e}")
+        logger.error(f"Failed to accept analysis request {request.processing_uuid}: {e}")
         raise HTTPException(
             status_code=500,
             detail=f"Failed to accept analysis request: {str(e)}"

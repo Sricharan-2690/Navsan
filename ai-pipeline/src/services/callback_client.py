@@ -74,11 +74,14 @@ class CallbackClient:
         await self._send_with_retry(payload, target_url)
     
     async def send_error_callback(
-        self, 
-        processing_uuid: str, 
-        task_type: str, 
+        self,
+        processing_uuid: str,
+        task_type: str,
         error: str,
-        callback_url: Optional[str] = None
+        callback_url: Optional[str] = None,
+        application_id: Optional[str] = None,
+        job_id: Optional[str] = None,
+        tenant_db_name: Optional[str] = None,
     ):
         """
         Send error result to callback endpoint.
@@ -95,10 +98,15 @@ class CallbackClient:
         if not target_url:
             raise ValueError("No callback URL available (neither in request nor settings)")
         
-        # For errors, send Stage 2 format with error information
+        # Use the right stage marker so the API callback handler routes correctly.
+        # screen → stage 1 (no PII mapping needed), analyze → stage 2.
+        stage = 1 if task_type == "screen" else 2
         payload = {
-            "stage": 2,
+            "stage": stage,
             "processing_uuid": processing_uuid,
+            "application_id": application_id,
+            "job_id": job_id,
+            "tenant_db_name": tenant_db_name,
             "pipeline_status": "FAILED",
             "gate_decision": "SKIP_LLM",
             "error": error,

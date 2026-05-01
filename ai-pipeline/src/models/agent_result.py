@@ -64,6 +64,8 @@ class AgentState(TypedDict, total=False):
     transcript_text: str
     job_description: str
     application_id: str
+    # 1 = resume-only screening (Tier 1 NLP, no LLM). 2 = full audio + agents.
+    stage: int
     candidate_self_assessment: Dict[str, str]
     question_difficulty_map: Dict[str, Any]
     

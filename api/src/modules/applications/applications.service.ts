@@ -77,8 +77,6 @@ export async function getApplicationService(db: Knex, id: string): Promise<any> 
   if (!application) return null;
 
   const candidate = await db('candidates').where({ id: application.candidate_id }).first();
-  const screeningResult = await db('ai_screening_results').where({ application_id: id }).first();
-  const resumeParse = await db('resume_parses').where({ application_id: id }).first();
   const report = await db('ai_reports').where({ application_id: id }).first();
 
   let agentResults: any[] = [];
@@ -86,58 +84,25 @@ export async function getApplicationService(db: Knex, id: string): Promise<any> 
     agentResults = await db('ai_agent_results').where({ report_id: report.id });
   }
 
-  const parsedResumeParse = resumeParse
+  // Stage 1 only writes applications.stage1_score (per LLD Section 5.1).
+  // Anything richer (description text, parsed sections) lives in ai_reports
+  // once Stage 2 runs.
+  const stage1Output = application.stage1_score !== null && application.stage1_score !== undefined
     ? {
-        ...resumeParse,
-        skills: parseJsonValue(resumeParse.skills),
-        experience: parseJsonValue(resumeParse.experience),
-        projects: parseJsonValue(resumeParse.projects),
-        education: parseJsonValue(resumeParse.education),
-        achievements: parseJsonValue(resumeParse.achievements),
-        certifications: parseJsonValue(resumeParse.certifications),
-        publications: parseJsonValue(resumeParse.publications),
-        extra_sections: parseJsonValue(resumeParse.extra_sections),
-        metadata: parseJsonValue(resumeParse.metadata),
+        stage: 1,
+        screening_result: { score: application.stage1_score },
+        sensitive_data: {
+          location: {
+            city: candidate?.current_city || null,
+            country: candidate?.current_city ? 'IN' : null,
+          },
+          links: {
+            linkedin: candidate?.linkedin_url || null,
+            portfolio: candidate?.portfolio_url || null,
+          },
+        },
       }
     : null;
-
-  const stage1Output =
-    screeningResult || parsedResumeParse
-      ? {
-          stage: 1,
-          screening_result: screeningResult
-            ? {
-                score: screeningResult.score,
-                description: screeningResult.description,
-              }
-            : null,
-          non_sensitive_data: parsedResumeParse
-            ? {
-                summary: parsedResumeParse.summary,
-                skills: parsedResumeParse.skills,
-                experience: parsedResumeParse.experience,
-                projects: parsedResumeParse.projects,
-                education: parsedResumeParse.education,
-                achievements: parsedResumeParse.achievements,
-                certifications: parsedResumeParse.certifications,
-                publications: parsedResumeParse.publications,
-                extra_sections: parsedResumeParse.extra_sections,
-                metadata: parsedResumeParse.metadata,
-              }
-            : null,
-          sensitive_data: {
-            location: {
-              city: candidate?.current_city || null,
-              country: candidate?.current_city ? 'IN' : null,
-            },
-            links: {
-              linkedin: candidate?.linkedin_url || null,
-              github: "https://github.com/Sricharan-2690",
-              portfolio: candidate?.portfolio_url || null,
-            },
-          },
-        }
-      : null;
 
   const stage2Output = report
     ? {

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { randomUUID } from 'node:crypto';
 import { envConfig } from '../../config/env.js';
 import { workerLogger } from '../../utils/logger.js';
+import { generateReadSasForUrl } from '../../utils/blobStorage.js';
 
 const connection = {
   host: envConfig.REDIS_HOST,
@@ -18,29 +19,51 @@ const questionGenLog = workerLogger('generate-questions');
 screenLog.info('Worker starting');
 
 export const aiProcessorWorker = new Worker(
-  'resume-screening',
+  // Must match the queue name in bullmq.ts (resumeScreenQueue = 'resume-screen').
+  'resume-screen',
   async (job) => {
-    const { applicationId, tenantId, tenantDbName, jobId, resumeBlobUrl, jobDescription, matchThreshold, callbackUrl } = job.data;
-    // processing_uuid links the screen request to its async callback. Generate
-    // here if upstream didn't provide one so the AI pipeline can echo it back.
-    const processingUuid = job.data.processingUuid ?? randomUUID();
+    // The producer sends snake_case (see applications.controller submitApplication).
+    // Accept camelCase too as a safety net in case anything else queues here.
+    const d = job.data || {};
+    const applicationId = d.application_id ?? d.applicationId;
+    const tenantId = d.tenant_id ?? d.tenantId;
+    const tenantDbName = d.tenant_db_name ?? d.tenantDbName;
+    const jobId = d.job_id ?? d.jobId;
+    const resumeBlobUrl = d.resume_blob_url ?? d.resumeBlobUrl;
+    const jobDetails = d.job_details ?? d.jobDetails;
+    const callbackUrl = d.callback_url ?? d.callbackUrl ?? `${process.env.BASE_URL || 'http://localhost:3000'}/v1/internal/callback`;
+
+    // processing_uuid links the screen request to its async callback.
+    const processingUuid = d.processing_uuid ?? d.processingUuid ?? randomUUID();
+
+    // The AI pipeline expects a string job_description. Build it from
+    // job_details so it has both description text and required skills.
+    const jobDescription = jobDetails
+      ? `${jobDetails.title || ''}\n\n${jobDetails.description || ''}\n\nRequirements:\n${jobDetails.requirements || ''}`.trim()
+      : (d.job_description ?? d.jobDescription ?? '');
+
+    const matchThreshold = d.match_threshold ?? d.matchThreshold ?? jobDetails?.match_threshold ?? 60;
+
+    // DB stores the bare blob URL — mint a fresh SAS per dispatch so retries
+    // past the SAS lifetime still work.
+    const signedBlobUrl = resumeBlobUrl ? generateReadSasForUrl(resumeBlobUrl) : resumeBlobUrl;
+
     screenLog.info({ applicationId, jobId, attempt: job.attemptsMade + 1, total: job.opts.attempts }, 'Dispatching to AI pipeline');
-    // The Python AI pipeline expects snake_case keys (FastAPI/pydantic convention).
-    // Keep the wire format snake_case here even though our internal vars are camelCase.
+    // FastAPI/pydantic on the Python side expects snake_case.
     await axios.post(`${envConfig.AI_PIPELINE_URL}/api/v1/screen`, {
       processing_uuid: processingUuid,
       application_id: applicationId,
       tenant_id: tenantId,
       tenant_db_name: tenantDbName,
       job_id: jobId,
-      resume_blob_url: resumeBlobUrl,
+      resume_blob_url: signedBlobUrl,
       job_description: jobDescription,
       match_threshold: matchThreshold,
       callback_url: callbackUrl,
-    }, { timeout: 30_000 }); // bridge fires-and-forgets — the pipeline returns 202 quickly
-    screenLog.info({ applicationId, job_id: job.id }, 'Dispatched successfully');
+    }, { timeout: 30_000 });
+    screenLog.info({ applicationId, bullmq_job_id: job.id }, 'Dispatched successfully');
   },
-  { 
+  {
     connection,
     concurrency: 5,
   }
@@ -77,7 +100,7 @@ export const fullAnalysisWorker = new Worker(
       transcript,
       callback_url: callbackUrl,
     }, { timeout: 60_000 }); // bigger budget — Stage 2 also runs the LLM agents
-    analysisLog.info({ processingUuid, job_id: job.id }, 'Dispatched successfully');
+    analysisLog.info({ processingUuid, bullmq_job_id: job.id }, 'Dispatched successfully');
   },
   { 
     connection,
