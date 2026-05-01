@@ -108,10 +108,8 @@ export interface AgentResult {
 }
 
 export interface Stage1Output {
-  /** Row from `ai_screening_results` (or null if not yet screened). */
-  ai_screening_results: Record<string, unknown> | null;
-  /** Row from `resume_parses` with JSONB columns parsed when stored as strings. */
-  resume_parses: Record<string, unknown> | null;
+  /** Stage 1 score lives on `applications.stage1_score` per LLD Section 5.1. */
+  screening_result: { score: number } | null;
   /** Fields on `candidates` updated from Stage 1 callback `sensitive_data` (location, links). */
   candidates_sensitive_updates: {
     location: unknown;

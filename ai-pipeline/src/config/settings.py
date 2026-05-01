@@ -84,6 +84,9 @@ class Settings(BaseSettings):
         env_file = ".env"
         env_file_encoding = "utf-8"
         case_sensitive = False
+        # Other env keys (e.g. PORT, AGENT_*_PROVIDER overrides) live in the same
+        # .env file. Don't blow up on them — just ignore what we don't model here.
+        extra = "ignore"
 
 
 # Global settings instance

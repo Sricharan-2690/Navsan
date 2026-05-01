@@ -63,6 +63,7 @@ def load_payload(state: AgentState) -> dict:
     """
     resume_text = state.get("resume_text", "")
     transcript_text = state.get("transcript_text", "")
+    stage = state.get("stage", 2)
 
     if not resume_text or not resume_text.strip():
         logger.error("load_payload: resume_text is empty")
@@ -75,7 +76,8 @@ def load_payload(state: AgentState) -> dict:
             ),
         }
 
-    if not transcript_text or not transcript_text.strip():
+    # Stage 1 has no audio yet — empty transcript is expected, not an error.
+    if stage != 1 and (not transcript_text or not transcript_text.strip()):
         logger.error("load_payload: transcript_text is empty")
         return {
             "agent_a_status": AgentStatus.FAILED,
@@ -576,6 +578,11 @@ def route_after_load(state: AgentState) -> str:
 
 def route_after_local_tier(state: AgentState) -> str:
     """Route after Tier 1 agents (gate check)."""
+    # Stage 1 stops at Tier 1 — caller only needs the JD match score.
+    # Don't burn LLM tokens on an empty transcript.
+    if state.get("stage") == 1:
+        logger.info("Gate: STAGE 1 — Tier 1 only, skipping LLM agents")
+        return END
     decision = evaluate_gate(state)
     return "build_gate_reject" if decision == "skip_llm" else "preprocess"
 
@@ -640,6 +647,7 @@ def build_graph() -> StateGraph:
         {
             "preprocess": "preprocess",
             "build_gate_reject": "build_gate_reject",
+            END: END,
         },
     )
 
@@ -662,26 +670,21 @@ async def run_pipeline(
     application_id: str = "",
     candidate_self_assessment: Optional[Dict[str, str]] = None,
     question_difficulty_map: Optional[Dict[str, Any]] = None,
+    stage: int = 2,
 ) -> Dict[str, Any]:
     """
-    Run the full hiring evaluation pipeline.
-    
+    Run the hiring evaluation pipeline.
+
     Args:
-        resume_text: Candidate's resume text
-        transcript_text: Interview transcript text
-        job_description: Job description text
-        application_id: Unique application identifier
-        candidate_self_assessment: Self-assessment dict
-        question_difficulty_map: Question difficulty mapping
-        
-    Returns:
-        Dict with final report and all agent outputs
+        stage: 1 = resume-only screening (Tier 1 NLP, no LLM).
+               2 = full pipeline with audio transcript + LLM agents (default).
     """
     initial_state: AgentState = {
         "resume_text": resume_text,
         "transcript_text": transcript_text,
         "job_description": job_description,
         "application_id": application_id,
+        "stage": stage,
         "candidate_self_assessment": candidate_self_assessment or {},
         "question_difficulty_map": question_difficulty_map or {},
         "timing": {},
@@ -703,8 +706,8 @@ async def run_pipeline(
     # NOTE: Only human-readable aliases are returned, not agent_X_output keys
     return {
         # Metadata fields
-        "stage": 2,  # Stage 2 = Full LLM pipeline completed
-        "processing_uuid": application_id or state.get("application_id", ""),
+        "stage": stage,
+        "processing_uuid": application_id or final_state.get("application_id", ""),
         "gate_decision": final_state.get("gate_decision", "run_llm").upper(),  # RUN_LLM/SKIP_LLM
         "pipeline_status": str(final_state.get("pipeline_status", AgentStatus.OK)).upper(),
         

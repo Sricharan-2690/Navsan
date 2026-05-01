@@ -7,9 +7,9 @@ fastapi==0.104.1
 uvicorn[standard]==0.24.0
 python-multipart==0.0.6
 
-# Data Validation
-pydantic==2.5.0
-pydantic-settings==2.1.0
+# Data Validation — versions compatible with langchain-core 0.3.x (needs pydantic>=2.7)
+pydantic>=2.7,<3
+pydantic-settings>=2.4,<3
 
 # LLM Integration
 litellm==1.17.0
@@ -17,8 +17,8 @@ anthropic==0.97.0
 openai==1.6.0
 
 # LangGraph (Agent Orchestration)
-langgraph==0.0.26
-langchain-core==0.1.25
+langgraph==0.2.76
+langchain-core==0.3.84
 
 # NLP & ML
 sentence-transformers==2.2.2

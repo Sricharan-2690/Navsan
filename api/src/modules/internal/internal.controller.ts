@@ -12,14 +12,11 @@ export async function internalCallbackController(request: FastifyRequest, reply:
 
   // ─── STAGE 1: Resume Screening Callback ─────────────────────────────────────
   if (body.stage === 1) {
-    const { 
-      application_id, 
-      job_id, 
-      screening_result, 
-      sensitive_data, 
-      non_sensitive_data, 
-      error: aiError, 
-      tenant_db_name 
+    const {
+      application_id,
+      screening_result,
+      error: aiError,
+      tenant_db_name,
     } = body;
 
     // Use the tenant DB if provided, otherwise fall back to master DB
@@ -40,54 +37,12 @@ export async function internalCallbackController(request: FastifyRequest, reply:
     const candidate = await tenantDb('candidates').where({ id: application.candidate_id }).first();
     const job = await tenantDb('jobs').where({ id: application.job_id }).first();
 
-    // 1. Save Resume Parses
-    if (non_sensitive_data) {
-      const parsesData = {
-        application_id,
-        summary: non_sensitive_data.summary || null,
-        skills: JSON.stringify(non_sensitive_data.skills || {}),
-        experience: JSON.stringify(non_sensitive_data.experience || []),
-        projects: JSON.stringify(non_sensitive_data.projects || []),
-        education: JSON.stringify(non_sensitive_data.education || []),
-        achievements: JSON.stringify(non_sensitive_data.achievements || []),
-        certifications: JSON.stringify(non_sensitive_data.certifications || []),
-        publications: JSON.stringify(non_sensitive_data.publications || []),
-        extra_sections: JSON.stringify(non_sensitive_data.extra_sections || {}),
-        metadata: JSON.stringify(non_sensitive_data.metadata || {}),
-      };
-      
-      const existingParse = await tenantDb('resume_parses').where({ application_id }).first();
-      if (existingParse) {
-        await tenantDb('resume_parses').where({ application_id }).update({ ...parsesData, updated_at: tenantDb.fn.now() });
-      } else {
-        await tenantDb('resume_parses').insert(parsesData);
-      }
-    }
-
-    // 2. Save Screening Results
-    const score = screening_result?.score || 0;
-    const description = screening_result?.description || '';
-
-    const existingResult = await tenantDb('ai_screening_results').where({ application_id }).first();
-    if (existingResult) {
-      await tenantDb('ai_screening_results').where({ application_id }).update({ score, description, created_at: tenantDb.fn.now() });
-    } else {
-      await tenantDb('ai_screening_results').insert({ application_id, score, description });
-    }
-
-    // 3. Update Candidate Location & Links
-    if (sensitive_data && candidate) {
-      const updateData: any = {};
-      if (sensitive_data.location) updateData.location = sensitive_data.location;
-      if (sensitive_data.links) updateData.links = JSON.stringify(sensitive_data.links); // Best to stringify json arrays for simplicity
-      
-      if (Object.keys(updateData).length > 0) {
-        await tenantDb('candidates').where({ id: candidate.id }).update(updateData);
-      }
-    }
-
-    // 4. Dynamic thresholding
-    const threshold = job?.match_threshold || 65;
+    // Per LLD Section 5.1: Stage 1's only persistent output is applications.stage1_score
+    // and applications.status. Full AI reports + agent results are a Stage 2 concern
+    // (ai_reports / ai_agent_results), not Stage 1. So we just record the score and
+    // move the application to the next state.
+    const score = screening_result?.score ?? 0;
+    const threshold = job?.match_threshold || 60;
     const status = score >= threshold ? 'awaiting_audio' : 'rejected';
 
     await tenantDb('applications')

@@ -377,19 +377,10 @@ export async function submitAudioController(
   const job = await db('jobs').where({ id: jobId }).first();
   const jobDetails = job ? formatJobResponse(job) : null;
 
-  const resumeParse = await db('resume_parses').where({ application_id: applicationRow.id }).first();
-  const nonSensitiveData = resumeParse ? {
-    summary: resumeParse.summary,
-    skills: resumeParse.skills ? (typeof resumeParse.skills === 'string' ? JSON.parse(resumeParse.skills) : resumeParse.skills) : null,
-    experience: resumeParse.experience ? (typeof resumeParse.experience === 'string' ? JSON.parse(resumeParse.experience) : resumeParse.experience) : null,
-    projects: resumeParse.projects ? (typeof resumeParse.projects === 'string' ? JSON.parse(resumeParse.projects) : resumeParse.projects) : null,
-    education: resumeParse.education ? (typeof resumeParse.education === 'string' ? JSON.parse(resumeParse.education) : resumeParse.education) : null,
-    achievements: resumeParse.achievements ? (typeof resumeParse.achievements === 'string' ? JSON.parse(resumeParse.achievements) : resumeParse.achievements) : null,
-    certifications: resumeParse.certifications ? (typeof resumeParse.certifications === 'string' ? JSON.parse(resumeParse.certifications) : resumeParse.certifications) : null,
-    publications: resumeParse.publications ? (typeof resumeParse.publications === 'string' ? JSON.parse(resumeParse.publications) : resumeParse.publications) : null,
-    extra_sections: resumeParse.extra_sections ? (typeof resumeParse.extra_sections === 'string' ? JSON.parse(resumeParse.extra_sections) : resumeParse.extra_sections) : null,
-    metadata: resumeParse.metadata ? (typeof resumeParse.metadata === 'string' ? JSON.parse(resumeParse.metadata) : resumeParse.metadata) : null,
-  } : null;
+  // Per LLD: parsed resume data lives in-memory during Stage 2 processing;
+  // it isn't persisted in the API. The AI pipeline downloads the resume blob
+  // and parses it again as part of the Stage 2 flow.
+  const nonSensitiveData = null;
 
   const transcript = allowAudiolessHardcodedTranscript ? buildHardcodedStage2Transcript() : undefined;
 
@@ -588,53 +579,23 @@ export async function updateApplicationController(
   }
 
   // 3. Update stage1_output
+  // Per LLD Section 5.1, Stage 1 only persists applications.stage1_score.
+  // The screening_result.score is already on applications; we update sensitive
+  // candidate fields here when the AI returns them.
   if (body.stage1_output) {
-    if (body.stage1_output.screening_result) {
-      const sr = body.stage1_output.screening_result;
-      const srUpdate: any = {};
-      if (sr.score !== undefined) srUpdate.score = sr.score;
-      if (sr.description !== undefined) srUpdate.description = sr.description;
-
-      if (Object.keys(srUpdate).length > 0) {
-        const existing = await db('ai_screening_results').where({ application_id: applicationId }).first();
-        if (existing) {
-          await db('ai_screening_results').where({ application_id: applicationId }).update(srUpdate);
-        } else {
-          await db('ai_screening_results').insert({ application_id: applicationId, ...srUpdate });
-        }
-      }
-    }
-    if (body.stage1_output.non_sensitive_data) {
-      const ns = body.stage1_output.non_sensitive_data;
-      const parseData: any = {};
-      if (ns.summary !== undefined) parseData.summary = ns.summary;
-      if (ns.skills !== undefined) parseData.skills = JSON.stringify(ns.skills);
-      if (ns.experience !== undefined) parseData.experience = JSON.stringify(ns.experience);
-      if (ns.projects !== undefined) parseData.projects = JSON.stringify(ns.projects);
-      if (ns.education !== undefined) parseData.education = JSON.stringify(ns.education);
-      if (ns.achievements !== undefined) parseData.achievements = JSON.stringify(ns.achievements);
-      if (ns.certifications !== undefined) parseData.certifications = JSON.stringify(ns.certifications);
-      if (ns.publications !== undefined) parseData.publications = JSON.stringify(ns.publications);
-      if (ns.extra_sections !== undefined) parseData.extra_sections = JSON.stringify(ns.extra_sections);
-      if (ns.metadata !== undefined) parseData.metadata = JSON.stringify(ns.metadata);
-
-      if (Object.keys(parseData).length > 0) {
-        const existing = await db('resume_parses').where({ application_id: applicationId }).first();
-        if (existing) {
-          await db('resume_parses').where({ application_id: applicationId }).update(parseData);
-        } else {
-          await db('resume_parses').insert({ application_id: applicationId, ...parseData });
-        }
-      }
+    if (body.stage1_output.screening_result?.score !== undefined) {
+      await db('applications')
+        .where({ id: applicationId })
+        .update({ stage1_score: body.stage1_output.screening_result.score, updated_at: db.fn.now() });
     }
     if (body.stage1_output.sensitive_data && appDetail.candidate_id) {
       const sens = body.stage1_output.sensitive_data;
       const candUpdate: any = {};
-      
+
       if (sens.location?.city !== undefined) candUpdate.current_city = sens.location.city;
       if (sens.links?.linkedin !== undefined) candUpdate.linkedin_url = sens.links.linkedin;
       if (sens.links?.portfolio !== undefined) candUpdate.portfolio_url = sens.links.portfolio;
-      
+
       if (Object.keys(candUpdate).length > 0) {
         await db('candidates').where({ id: appDetail.candidate_id }).update(candUpdate);
       }

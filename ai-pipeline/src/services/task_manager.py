@@ -126,13 +126,18 @@ class TaskManager:
             logger.error(f"Task {task_id} not found for processing")
             return
         
+        # Imports up here so the except block can still build a callback client
+        # even if the try fails early (e.g. settings/processor import errors).
+        from ..services.processor import process_screening, process_analysis
+        from ..services.callback_client import CallbackClient
+
+        # The bridge worker sends callback_url (snake_case). Older code paths may
+        # still send callbackUrl, so accept both.
+        task_callback_url = task["payload"].get("callback_url") or task["payload"].get("callbackUrl")
+
         try:
             self.update_task_status(task_id, TaskStatus.PROCESSING)
-            
-            # Import here to avoid circular imports
-            from ..services.processor import process_screening, process_analysis
-            from ..services.callback_client import CallbackClient
-            
+
             # Process based on task type
             if task["task_type"] == "screen":
                 result = await process_screening(task["payload"])
@@ -140,41 +145,36 @@ class TaskManager:
                 result = await process_analysis(task["payload"])
             else:
                 raise ValueError(f"Unknown task type: {task['task_type']}")
-            
+
             self.update_task_status(task_id, TaskStatus.COMPLETED, result=result)
-            
-            # Send callback
+
             callback_client = CallbackClient()
-            
-            # Extract callback URL from task payload (Stage 2 format)
-            task_callback_url = task["payload"].get("callbackUrl")
-            
             await callback_client.send_callback(
                 processing_uuid=task["processing_uuid"],
                 task_type=task["task_type"],
                 result=result,
                 callback_url=task_callback_url
             )
-            
+
             logger.info(f"Task {task_id} completed successfully")
-            
+
         except Exception as e:
             error_msg = str(e)
             logger.error(f"Task {task_id} failed: {error_msg}")
             self.update_task_status(task_id, TaskStatus.FAILED, error=error_msg)
-            
+
             # Send error callback
             try:
                 callback_client = CallbackClient()
-                
-                # Extract callback URL from task payload (Stage 2 format)
-                task_callback_url = task["payload"].get("callbackUrl")
-                
+
                 await callback_client.send_error_callback(
                     processing_uuid=task["processing_uuid"],
                     task_type=task["task_type"],
                     error=error_msg,
-                    callback_url=task_callback_url
+                    callback_url=task_callback_url,
+                    application_id=task["payload"].get("application_id"),
+                    job_id=task["payload"].get("job_id"),
+                    tenant_db_name=task["payload"].get("tenant_db_name"),
                 )
             except Exception as callback_error:
                 logger.error(f"Failed to send error callback for task {task_id}: {callback_error}")
