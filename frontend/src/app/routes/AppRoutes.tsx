@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/shared/components/AppShell';
+import { ProtectedRoute } from '@/shared/components/ProtectedRoute';
+import { NotFound } from '@/shared/components/NotFound';
 
 const JobList = lazy(() =>
   import('@/modules/jobs/pages/JobList').then((m) => ({ default: m.JobList })),
@@ -43,6 +45,11 @@ const ExternalAiInterviewPage = lazy(() =>
     default: m.ExternalAiInterviewPage,
   })),
 );
+const ExternalApplicationStatusPage = lazy(() =>
+  import('@/modules/jobs/pages/ExternalApplicationStatusPage').then((m) => ({
+    default: m.ExternalApplicationStatusPage,
+  })),
+);
 const SettingsAccountPage = lazy(() =>
   import('@/modules/settings/pages/SettingsAccountPage').then((m) => ({
     default: m.SettingsAccountPage,
@@ -56,6 +63,11 @@ const SettingsNotificationsPage = lazy(() =>
 const SettingsPreferencesPage = lazy(() =>
   import('@/modules/settings/pages/SettingsPreferencesPage').then((m) => ({
     default: m.SettingsPreferencesPage,
+  })),
+);
+const LoginPage = lazy(() =>
+  import('@/modules/auth/pages/LoginPage').then((m) => ({
+    default: m.LoginPage,
   })),
 );
 
@@ -73,33 +85,47 @@ export function AppRoutes() {
   return (
     <Suspense fallback={<RouteFallback />}>
       <Routes>
+        {/* Public candidate-facing routes — no auth required */}
         <Route path="/apply/:jobId" element={<ExternalApplyPage />} />
         <Route
           path="/interview/:token"
           element={<ExternalAiInterviewPage />}
         />
-        <Route element={<AppShell />}>
-          <Route path="/" element={<Navigate to="/jobs" replace />} />
-          <Route path="/jobs" element={<JobList />} />
-          <Route path="/jobs/create" element={<CreateJob />} />
-          <Route path="/jobs/:jobId" element={<JobApplicantsPage />} />
-          <Route
-            path="/jobs/:jobId/candidates/:applicationId"
-            element={<JobCandidateProfilePage />}
-          />
-          <Route path="/candidates" element={<CandidateList />} />
-          <Route path="/candidates/:id" element={<CandidateDetail />} />
-          <Route path="/talent-pool" element={<TalentPool />} />
-          <Route path="/settings/account" element={<SettingsAccountPage />} />
-          <Route
-            path="/settings/notifications"
-            element={<SettingsNotificationsPage />}
-          />
-          <Route
-            path="/settings/preferences"
-            element={<SettingsPreferencesPage />}
-          />
+        <Route
+          path="/applications/:id/status"
+          element={<ExternalApplicationStatusPage />}
+        />
+        <Route path="/login" element={<LoginPage />} />
+
+        {/* Recruiter routes — gated by ProtectedRoute. Stub login today; real
+            Microsoft Entra External ID OIDC PKCE lands in a follow-up PR. */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<Navigate to="/jobs" replace />} />
+            <Route path="/jobs" element={<JobList />} />
+            <Route path="/jobs/create" element={<CreateJob />} />
+            <Route path="/jobs/:jobId" element={<JobApplicantsPage />} />
+            <Route
+              path="/jobs/:jobId/candidates/:applicationId"
+              element={<JobCandidateProfilePage />}
+            />
+            <Route path="/candidates" element={<CandidateList />} />
+            <Route path="/candidates/:id" element={<CandidateDetail />} />
+            <Route path="/talent-pool" element={<TalentPool />} />
+            <Route path="/settings/account" element={<SettingsAccountPage />} />
+            <Route
+              path="/settings/notifications"
+              element={<SettingsNotificationsPage />}
+            />
+            <Route
+              path="/settings/preferences"
+              element={<SettingsPreferencesPage />}
+            />
+          </Route>
         </Route>
+
+        {/* Catch-all for mistyped or expired URLs (e.g. stale Stage 2 tokens) */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
   );

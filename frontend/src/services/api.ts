@@ -15,8 +15,10 @@ const baseURL =
   import.meta.env.VITE_API_URL ??
   'https://satchel-uncommon-quicken.ngrok-free.dev';
 
+// x-tenant-id is injected per-request from auth context (see ApiInterceptors).
+// Don't bake it in here — that's the bug the security review caught: a literal
+// fallback would route a logged-out request to the wrong tenant DB.
 const sharedHeaders = {
-  'x-tenant-id': 'navsan',
   'ngrok-skip-browser-warning': 'true',
 } as const;
 
@@ -71,11 +73,16 @@ export function applyTenantHeader(
   config: InternalAxiosRequestConfig,
   tenantId: string | null,
 ): InternalAxiosRequestConfig {
-  const resolved = tenantId?.trim() || 'navsan';
+  // Don't synthesize a tenant ID. If the caller doesn't have one resolved
+  // (no auth context, no env override), let the request go without the
+  // header — the API's tenant middleware will reject it. Defaulting to
+  // a literal tenant slug here would silently route requests across the
+  // wrong tenant DB, which is worse than a 401.
+  const resolved = tenantId?.trim();
+  if (!resolved) return config;
   if (config.headers && typeof config.headers.set === 'function') {
     config.headers.set('x-tenant-id', resolved);
   } else {
-    // Fallback for older axios versions
     config.headers['x-tenant-id'] = resolved;
   }
   return config;
