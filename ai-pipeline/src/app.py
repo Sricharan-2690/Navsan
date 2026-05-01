@@ -73,7 +73,15 @@ async def startup_event():
             logger.info("ℹ Database not configured (DATABASE_URL not set)")
     except Exception as e:
         logger.warning(f"Database initialization failed: {e}")
-    
+
+    # Probe Stage 2 audio runtime (ffmpeg + Speech SDK + creds). Logs at error
+    # level so a misconfigured container shows up at boot, not first job.
+    try:
+        from .services.transcriber import verify_runtime
+        verify_runtime()
+    except Exception as e:
+        logger.error(f"Transcriber runtime probe failed: {e}")
+
     logger.info(" AI Pipeline API ready")
 
 

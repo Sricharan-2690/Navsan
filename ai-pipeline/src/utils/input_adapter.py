@@ -63,32 +63,23 @@ def adapt_stage2_input(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
     """
     
-    # Extract basic fields
-    processing_uuid = payload.get("processingUuid", "")
-    tenant_id = payload.get("tenantId", "")
-    job_id = payload.get("jobId", "")
-    callback_url = payload.get("callbackUrl", "")
-    
-    # Extract job description
-    job_description = payload.get("jobDescription", "")
-    
-    # Build resume text from nonSensitiveData
-    resume_text = _build_resume_from_nonsensitive(payload.get("nonSensitiveData", {}))
-    
-    # Build transcript text from transcript questions
-    transcript_text = _build_transcript_from_questions(payload.get("transcript", {}))
-    
-    # Extract self-assessment from formData OR nonSensitiveData (if available)
-    candidate_self_assessment = _extract_self_assessment(
-        payload.get("formData", {}),
-        payload.get("nonSensitiveData", {})
-    )
-    
-    # Build question difficulty map from transcript OR nonSensitiveData
-    question_difficulty_map = _build_difficulty_map(
-        payload.get("transcript", {}),
-        payload.get("nonSensitiveData", {})
-    )
+    # Payload comes from analyze.py (request.dict()) which is snake_case.
+    # Fall back to camelCase only for any legacy/test callers.
+    processing_uuid = payload.get("processing_uuid") or payload.get("processingUuid", "")
+    tenant_id = payload.get("tenant_id") or payload.get("tenantId", "")
+    job_id = payload.get("job_id") or payload.get("jobId", "")
+    callback_url = payload.get("callback_url") or payload.get("callbackUrl", "")
+
+    job_description = payload.get("job_description") or payload.get("jobDescription", "")
+
+    non_sensitive = payload.get("non_sensitive_data") or payload.get("nonSensitiveData") or {}
+    form_data = payload.get("form_data") or payload.get("formData") or {}
+    transcript = payload.get("transcript") or {}
+
+    resume_text = _build_resume_from_nonsensitive(non_sensitive)
+    transcript_text = _build_transcript_from_questions(transcript)
+    candidate_self_assessment = _extract_self_assessment(form_data, non_sensitive)
+    question_difficulty_map = _build_difficulty_map(transcript, non_sensitive)
     
     # Return adapted format
     adapted = {
@@ -309,30 +300,29 @@ def _build_difficulty_map(transcript: Dict[str, Any], non_sensitive: Dict[str, A
 
 def validate_stage2_input(payload: Dict[str, Any]) -> tuple[bool, str]:
     """
-    Validate Stage 2 input payload.
-    
-    Returns:
-        (is_valid, error_message)
+    Lightweight sanity check on a Stage 2 payload.
+
+    The router (analyze.py) is the real schema gate; this is for callers that
+    bypass FastAPI validation (e.g. tests, internal retriggers).
     """
-    required_fields = [
-        "stage",
-        "processingUuid",
-        "jobDescription",
-        "transcript"
-    ]
-    
-    for field in required_fields:
-        if field not in payload:
-            return False, f"Missing required field: {field}"
-    
-    # Validate stage is 2
-    if payload.get("stage") != 2:
-        return False, f"Invalid stage: {payload.get('stage')}, expected 2"
-    
-    # Validate transcript has questions
-    transcript = payload.get("transcript", {})
-    questions = transcript.get("questions", [])
-    if not questions:
-        return False, "Transcript must contain at least one question"
-    
+    processing_uuid = payload.get("processing_uuid") or payload.get("processingUuid")
+    if not processing_uuid:
+        return False, "Missing required field: processing_uuid"
+
+    job_description = payload.get("job_description") or payload.get("jobDescription")
+    if not job_description:
+        return False, "Missing required field: job_description"
+
+    # Stage 2 needs at least one source of transcript content — either an audio
+    # blob to transcribe, or pre-built questions in the transcript field.
+    has_audio = bool(payload.get("audio_blob_url") or payload.get("audioBlobUrl"))
+    transcript = payload.get("transcript") or {}
+    has_questions = bool(transcript.get("questions"))
+    if not has_audio and not has_questions:
+        return False, "Stage 2 requires either audio_blob_url or transcript.questions"
+
+    stage = payload.get("stage", 2)
+    if stage != 2:
+        return False, f"Invalid stage: {stage}, expected 2"
+
     return True, ""

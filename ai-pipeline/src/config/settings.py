@@ -57,7 +57,11 @@ class Settings(BaseSettings):
         env="AZURE_STORAGE_CONNECTION_STRING"
     )
     azure_speech_key: Optional[str] = Field(default=None, env="AZURE_SPEECH_KEY")
-    azure_speech_region: Optional[str] = Field(default="eastus", env="AZURE_SPEECH_REGION")
+    azure_speech_region: Optional[str] = Field(default="centralindia", env="AZURE_SPEECH_REGION")
+    # Cap for a single transcription job. Long interviews can run 30+ min and
+    # Speech recognition wall time roughly tracks audio length, so default to
+    # 40 min (2400s) for headroom. We still cancel cleanly on timeout.
+    speech_transcription_timeout_seconds: int = Field(default=2400, env="SPEECH_TRANSCRIPTION_TIMEOUT_SECONDS")
     
     # Redis (for caching)
     redis_url: Optional[str] = Field(default=None, env="REDIS_URL")

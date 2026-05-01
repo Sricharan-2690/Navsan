@@ -35,9 +35,13 @@ export async function applicationsRoutes(app: FastifyInstance) {
   );
 
   // Phase 4: Audio submission — protected by candidateSessionGuard (API-signed JWT from verify step)
+  // LLD rate limit: 5 per IP per hour (audio uploads are heavy and trigger Tier 2 LLM cost).
   app.post<{ Params: { token: string } }>(
     '/applications/:token/stage2',
-    { preHandler: [tenantContextMiddleware, candidateSessionGuard] },
+    {
+      preHandler: [tenantContextMiddleware, candidateSessionGuard],
+      config: { rateLimit: { max: 5, timeWindow: '1 hour' } },
+    },
     submitAudioController
   );
 
