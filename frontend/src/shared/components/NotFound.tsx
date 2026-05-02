@@ -4,13 +4,13 @@ export function NotFound() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--color-bg)] px-6">
       <div className="w-full max-w-md text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-muted)]">
+        <p className="text-overline uppercase text-[var(--color-muted)]">
           404
         </p>
-        <h1 className="mt-2 text-2xl font-semibold text-[var(--color-foreground)]">
+        <h1 className="mt-2 text-heading-page text-[var(--color-foreground)]">
           We can't find that page
         </h1>
-        <p className="mt-3 text-sm text-[var(--color-muted)]">
+        <p className="mt-3 text-body-sm text-[var(--color-muted)]">
           The link may be expired or mistyped. If you arrived here from an
           interview email, the token has expired — please contact the recruiter
           for a fresh link.

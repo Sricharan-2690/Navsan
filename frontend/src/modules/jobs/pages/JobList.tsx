@@ -142,10 +142,10 @@ export function JobList() {
     return (
       <div className="mx-auto max-w-[1400px] space-y-6">
         <div>
-          <h1 className="text-[1.75rem] font-bold tracking-tight text-foreground">
+          <h1 className="text-heading-page text-foreground">
             Job Postings
           </h1>
-          <p className="mt-2 text-base text-muted">
+          <p className="mt-2 text-body-md text-muted">
             Manage your active recruitment pipelines and intelligence insights.
           </p>
         </div>
@@ -164,15 +164,15 @@ export function JobList() {
       <div className="rounded-[24px] border border-[#f1dfcf] bg-gradient-to-r from-white via-white to-[#f8fafc] p-3 shadow-[var(--shadow-subtle)] dark:border-border dark:from-[#1d1a16] dark:via-[#1a1612] dark:to-[#1f1821] sm:p-4">
         <div className="grid gap-3 lg:grid-cols-[1.3fr,1fr]">
           <div className="rounded-2xl bg-white/82 p-5 ring-1 ring-white/70 dark:bg-white/5 dark:ring-white/10">
-            <p className="inline-flex rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20 dark:bg-white/10">
+            <p className="inline-flex rounded-full bg-white px-2.5 py-1 text-overline uppercase text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20 dark:bg-white/10">
               AI-assisted hiring
             </p>
-            <h1 className="mt-3 text-[32px] font-bold leading-[1.1] tracking-tight text-foreground">
+            <h1 className="mt-3 text-display-md text-foreground">
               Welcome, HR team.
               <br />
               <span className="text-[var(--color-primary)]">Hire smarter, with less effort.</span>
             </h1>
-            <p className="mt-3 max-w-[640px] text-[15px] leading-relaxed text-muted">
+            <p className="mt-3 max-w-[640px] text-body-md text-muted">
               Sara helps you create JDs, shortlist top-fit applicants, and manage async interviews
               so you can focus on final decisions.
             </p>
@@ -200,12 +200,12 @@ export function JobList() {
                     <div className={cn('rounded-full p-1.5', item.iconClassName)}>
                       <Icon className="h-3.5 w-3.5" />
                     </div>
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                    <span className="text-overline uppercase text-muted">
                       {item.label}
                     </span>
                   </div>
-                  <p className="mt-2 text-4xl font-bold leading-none text-foreground">{item.value}</p>
-                  <p className="mt-1.5 text-sm font-medium text-muted">{item.label}</p>
+                  <p className="mt-2 text-display-md leading-none text-foreground">{item.value}</p>
+                  <p className="mt-1.5 text-body-sm font-medium text-muted">{item.label}</p>
                 </div>
               );
             })}

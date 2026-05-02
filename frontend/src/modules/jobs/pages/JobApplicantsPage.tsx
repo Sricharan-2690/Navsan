@@ -49,7 +49,7 @@ export function JobApplicantsPage() {
           <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
           All jobs
         </Link>
-        <h1 className="text-2xl font-bold text-foreground">Role candidates</h1>
+        <h1 className="text-heading-page text-foreground">Role candidates</h1>
         <QueryErrorState
           title="Unable to load job"
           error={jobQuery.error}
@@ -69,7 +69,7 @@ export function JobApplicantsPage() {
           <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
           All jobs
         </Link>
-        <h1 className="text-2xl font-bold text-foreground">
+        <h1 className="text-heading-page text-foreground">
           {jobQuery.data?.title ?? 'Role'} · Candidates
         </h1>
         <QueryErrorState
@@ -91,7 +91,7 @@ export function JobApplicantsPage() {
           <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
           All jobs
         </Link>
-        <p className="text-sm text-muted">Loading role…</p>
+        <p className="text-body-sm text-muted">Loading role…</p>
       </div>
     );
   }
@@ -106,7 +106,7 @@ export function JobApplicantsPage() {
           <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
           All jobs
         </Link>
-        <p className="text-sm text-muted">Unable to show this role.</p>
+        <p className="text-body-sm text-muted">Unable to show this role.</p>
       </div>
     );
   }
