@@ -1,26 +1,59 @@
 import { Knex } from 'knex';
-import { Job, JobInput, JobUpdateInput, JobCandidate } from './jobs.types.js';
+import {
+  Job,
+  JobCandidate,
+  JobInput,
+  JOB_METADATA_FIELDS,
+  JobMetadata,
+  JobUpdateInput,
+} from './jobs.types.js';
 
-export async function createJobService(db: Knex, input: JobInput, userId: string): Promise<Job> {
-  const payloadToInsert = { ...input, created_by: userId };
-  
-  if (typeof payloadToInsert.salary_range === 'object') payloadToInsert.salary_range = JSON.stringify(payloadToInsert.salary_range) as any;
-  if (typeof payloadToInsert.core_skills === 'object') payloadToInsert.core_skills = JSON.stringify(payloadToInsert.core_skills) as any;
-  if (typeof payloadToInsert.evaluation_criteria === 'object') payloadToInsert.evaluation_criteria = JSON.stringify(payloadToInsert.evaluation_criteria) as any;
-  if (typeof payloadToInsert.red_flags === 'object') payloadToInsert.red_flags = JSON.stringify(payloadToInsert.red_flags) as any;
-  if (typeof payloadToInsert.nice_to_have === 'object') payloadToInsert.nice_to_have = JSON.stringify(payloadToInsert.nice_to_have) as any;
+/**
+ * Split a flat input into scalar columns + the JSONB metadata fields per
+ * LLD Section 2.3 hybrid. Returns `[scalars, metadata]` where:
+ *   - `scalars` carries every key NOT in JOB_METADATA_FIELDS (writable
+ *     columns + anything else the caller passed)
+ *   - `metadata` carries only the keys that belong inside `job_metadata`,
+ *     skipping `undefined` values so partial updates don't wipe siblings.
+ */
+function splitJobMetadata(
+  input: JobInput | JobUpdateInput,
+): { scalars: Record<string, unknown>; metadata: Partial<JobMetadata> } {
+  const metadataKeys = new Set<string>(JOB_METADATA_FIELDS);
+  const scalars: Record<string, unknown> = {};
+  const metadata: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+    if (metadataKeys.has(key)) {
+      if (value !== undefined) metadata[key] = value;
+    } else {
+      scalars[key] = value;
+    }
+  }
+  return { scalars, metadata: metadata as Partial<JobMetadata> };
+}
 
+export async function createJobService(
+  db: Knex,
+  input: JobInput,
+  userId: string,
+): Promise<Job> {
+  const { scalars, metadata } = splitJobMetadata(input);
   const [job] = await db('jobs')
-    .insert(payloadToInsert)
+    .insert({
+      ...scalars,
+      created_by: userId,
+      job_metadata: JSON.stringify(metadata),
+    })
     .returning('*');
   return job;
 }
 
 export async function listJobsService(
-  db: Knex, 
-  filters?: { location?: string; department?: string }
+  db: Knex,
+  filters?: { location?: string; department?: string },
 ): Promise<Job[]> {
-  // Lazy auto-close expired jobs before fetching the list
+  // Lazy auto-close expired jobs before fetching the list. Backed by
+  // idx_jobs_closing_date partial index.
   await db('jobs')
     .where('status', 'active')
     .whereNotNull('closing_date')
@@ -32,8 +65,12 @@ export async function listJobsService(
     .select(
       'jobs.*',
       db.raw('COUNT(applications.id)::int as applied_count'),
-      db.raw(`COALESCE(SUM(CASE WHEN applications.status IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as evaluated_count`),
-      db.raw(`COALESCE(SUM(CASE WHEN applications.status NOT IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as pending_candidates_count`)
+      db.raw(
+        `COALESCE(SUM(CASE WHEN applications.status IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as evaluated_count`,
+      ),
+      db.raw(
+        `COALESCE(SUM(CASE WHEN applications.status NOT IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as pending_candidates_count`,
+      ),
     )
     .where('jobs.status', 'active')
     .groupBy('jobs.id')
@@ -50,14 +87,12 @@ export async function listJobsService(
 }
 
 export async function getJobFiltersService(db: Knex) {
-  // Get unique non-null active locations
   const locations = await db('jobs')
     .where('status', 'active')
     .whereNotNull('location')
     .distinct('location')
     .pluck('location');
 
-  // Get unique non-null active departments
   const departments = await db('jobs')
     .where('status', 'active')
     .whereNotNull('department')
@@ -68,7 +103,7 @@ export async function getJobFiltersService(db: Knex) {
 }
 
 export async function getJobService(db: Knex, id: string): Promise<Job | undefined> {
-  // Lazy auto-close this specific job if expired
+  // Lazy auto-close this specific job if expired.
   await db('jobs')
     .where({ id })
     .where('status', 'active')
@@ -81,27 +116,38 @@ export async function getJobService(db: Knex, id: string): Promise<Job | undefin
     .select(
       'jobs.*',
       db.raw('COUNT(applications.id)::int as applied_count'),
-      db.raw(`COALESCE(SUM(CASE WHEN applications.status IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as evaluated_count`),
-      db.raw(`COALESCE(SUM(CASE WHEN applications.status NOT IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as pending_candidates_count`)
+      db.raw(
+        `COALESCE(SUM(CASE WHEN applications.status IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as evaluated_count`,
+      ),
+      db.raw(
+        `COALESCE(SUM(CASE WHEN applications.status NOT IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as pending_candidates_count`,
+      ),
     )
     .where('jobs.id', id)
     .groupBy('jobs.id')
     .first();
 }
 
-export async function updateJobService(db: Knex, id: string, input: JobUpdateInput): Promise<Job | undefined> {
-  const payloadToUpdate = { ...input, updated_at: db.fn.now() };
+export async function updateJobService(
+  db: Knex,
+  id: string,
+  input: JobUpdateInput,
+): Promise<Job | undefined> {
+  const { scalars, metadata } = splitJobMetadata(input);
 
-  if (typeof payloadToUpdate.salary_range === 'object') payloadToUpdate.salary_range = JSON.stringify(payloadToUpdate.salary_range) as any;
-  if (typeof payloadToUpdate.core_skills === 'object') payloadToUpdate.core_skills = JSON.stringify(payloadToUpdate.core_skills) as any;
-  if (typeof payloadToUpdate.evaluation_criteria === 'object') payloadToUpdate.evaluation_criteria = JSON.stringify(payloadToUpdate.evaluation_criteria) as any;
-  if (typeof payloadToUpdate.red_flags === 'object') payloadToUpdate.red_flags = JSON.stringify(payloadToUpdate.red_flags) as any;
-  if (typeof payloadToUpdate.nice_to_have === 'object') payloadToUpdate.nice_to_have = JSON.stringify(payloadToUpdate.nice_to_have) as any;
+  // Partial-update semantics: merge into the existing JSONB so unrelated
+  // sibling keys aren't wiped. The `||` operator concatenates JSONB objects.
+  const updatePayload: Record<string, unknown> = {
+    ...scalars,
+    updated_at: db.fn.now(),
+  };
+  if (Object.keys(metadata).length > 0) {
+    updatePayload.job_metadata = db.raw('job_metadata || ?::jsonb', [
+      JSON.stringify(metadata),
+    ]);
+  }
 
-  const [job] = await db('jobs')
-    .where({ id })
-    .update(payloadToUpdate)
-    .returning('*');
+  const [job] = await db('jobs').where({ id }).update(updatePayload).returning('*');
   return job;
 }
 
@@ -127,19 +173,20 @@ export async function getJobCandidatesService(db: Knex, jobId: string): Promise<
       'applications.audio_blob_url',
       'applications.submitted_at as applied_at',
       'ai_reports.overall_score',
-      'ai_reports.combined_report'
+      'ai_reports.combined_report',
     )
     .orderBy('applications.submitted_at', 'desc');
 
   return candidates.map((row: any) => {
     let score_breakdown: Record<string, any> | null = null;
-    
+
     if (row.combined_report) {
       try {
-        const report = typeof row.combined_report === 'string' 
-          ? JSON.parse(row.combined_report) 
-          : row.combined_report;
-          
+        const report =
+          typeof row.combined_report === 'string'
+            ? JSON.parse(row.combined_report)
+            : row.combined_report;
+
         if (report && report.score_breakdown) {
           score_breakdown = {};
           for (const [key, value] of Object.entries(report.score_breakdown)) {
@@ -150,8 +197,8 @@ export async function getJobCandidatesService(db: Knex, jobId: string): Promise<
             }
           }
         }
-      } catch (e) {
-        // Fallback to null if parsing fails
+      } catch {
+        // Parsing failed — leave score_breakdown null.
       }
     }
 
@@ -168,14 +215,30 @@ export async function getJobCandidatesService(db: Knex, jobId: string): Promise<
       audio_blob_url: row.audio_blob_url,
       applied_at: row.applied_at,
       overall_score: row.overall_score,
-      score_breakdown
+      score_breakdown,
     };
   });
 }
 
+/**
+ * Format a raw `jobs` row for the API response. Un-nests `job_metadata` onto
+ * the top level of the returned object so existing consumers that read e.g.
+ * `job.salary_range` keep working — and also exposes the canonical nested
+ * `job_posting` shape the recruiter UI built against.
+ */
 export function formatJobResponse(job: any) {
+  const meta: JobMetadata = job?.job_metadata ?? {};
   return {
     ...job,
+    // Backward-compat: expose the metadata fields flat at the top level too.
+    // Future consumers should read from `job_metadata` directly.
+    salary_range: meta.salary_range ?? null,
+    core_skills: meta.core_skills ?? null,
+    evaluation_criteria: meta.evaluation_criteria ?? null,
+    red_flags: meta.red_flags ?? null,
+    nice_to_have: meta.nice_to_have ?? null,
+    onboarding_training: meta.onboarding_training ?? null,
+    candidate_expectation: meta.candidate_expectation ?? null,
     job_posting: {
       role_overview: {
         job_title: job.title,
@@ -183,18 +246,18 @@ export function formatJobResponse(job: any) {
         work_type: job.work_type,
         employment_type: job.employment_type,
         required_experience_years: job.required_experience_years,
-        salary_range: job.salary_range,
+        salary_range: meta.salary_range ?? null,
         opening_date: job.opening_date,
         closing_date: job.closing_date,
       },
       skill_requirement_level: job.skill_requirement_level,
-      onboarding_training: job.onboarding_training,
-      core_skills: job.core_skills,
-      evaluation_criteria: job.evaluation_criteria,
-      red_flags: job.red_flags,
-      nice_to_have: job.nice_to_have,
-      candidate_expectation: job.candidate_expectation,
+      onboarding_training: meta.onboarding_training ?? null,
+      core_skills: meta.core_skills ?? null,
+      evaluation_criteria: meta.evaluation_criteria ?? null,
+      red_flags: meta.red_flags ?? null,
+      nice_to_have: meta.nice_to_have ?? null,
+      candidate_expectation: meta.candidate_expectation ?? null,
       match_threshold: job.match_threshold,
-    }
+    },
   };
 }
