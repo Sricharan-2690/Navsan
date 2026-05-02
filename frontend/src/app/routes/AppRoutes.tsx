@@ -55,16 +55,6 @@ const SettingsAccountPage = lazy(() =>
     default: m.SettingsAccountPage,
   })),
 );
-const SettingsNotificationsPage = lazy(() =>
-  import('@/modules/settings/pages/SettingsNotificationsPage').then((m) => ({
-    default: m.SettingsNotificationsPage,
-  })),
-);
-const SettingsPreferencesPage = lazy(() =>
-  import('@/modules/settings/pages/SettingsPreferencesPage').then((m) => ({
-    default: m.SettingsPreferencesPage,
-  })),
-);
 const LoginPage = lazy(() =>
   import('@/modules/auth/pages/LoginPage').then((m) => ({
     default: m.LoginPage,
@@ -113,13 +103,15 @@ export function AppRoutes() {
             <Route path="/candidates/:id" element={<CandidateDetail />} />
             <Route path="/talent-pool" element={<TalentPool />} />
             <Route path="/settings/account" element={<SettingsAccountPage />} />
+            {/* Politely redirect old settings sub-pages we deleted so any
+                existing internal bookmarks land somewhere useful instead of 404. */}
             <Route
               path="/settings/notifications"
-              element={<SettingsNotificationsPage />}
+              element={<Navigate to="/settings/account" replace />}
             />
             <Route
               path="/settings/preferences"
-              element={<SettingsPreferencesPage />}
+              element={<Navigate to="/settings/account" replace />}
             />
           </Route>
         </Route>

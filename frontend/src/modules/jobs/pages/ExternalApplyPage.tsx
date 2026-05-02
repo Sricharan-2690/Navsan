@@ -119,10 +119,10 @@ function ApplyHero({ eyebrow, title, description, meta }: ApplyHeroProps) {
         buttonClassName="text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-offset-slate-950"
       />
       <div className="relative z-10 mx-auto max-w-4xl px-4 pb-20 pt-14 sm:px-6 sm:pb-24 sm:pt-16 lg:pb-28">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-300/95 sm:text-xs">
+        <p className="text-overline uppercase text-sky-300/95">
           {eyebrow}
         </p>
-        <h1 className="mt-3 font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">
+        <h1 className="mt-3 font-sans text-heading-page text-white">
           {title}
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200/95 sm:text-base">
@@ -450,7 +450,7 @@ export function ExternalApplyPage() {
           <div className="border-b border-border bg-gradient-to-br from-muted-surface/80 to-muted-surface/40 px-5 py-5 sm:px-8 sm:py-6">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+                <h2 className="text-heading-card text-foreground">
                   Application form
                 </h2>
                 <p className="mt-1 text-xs text-muted sm:text-sm">

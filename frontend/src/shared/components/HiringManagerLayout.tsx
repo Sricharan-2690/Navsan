@@ -1,18 +1,15 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
-  Bell,
   Briefcase,
   ChevronLeft,
   ChevronRight,
   Plus,
   Search,
-  User,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
 import { ThemePreferenceControl } from '@/shared/components/ThemePreferenceControl';
-import { NotificationPanel } from '@/shared/components/NotificationPanel';
+import { ProfileMenu } from '@/shared/components/ProfileMenu';
 
 const SIDEBAR_STORAGE_KEY = 'hiring-sidebar-collapsed';
 
@@ -25,23 +22,26 @@ function SidebarLink({
   icon: Icon,
   label,
   collapsed,
+  end,
 }: {
   to: string;
   icon: typeof Briefcase;
   label: string;
   collapsed: boolean;
+  end?: boolean;
 }) {
   return (
     <NavLink
       to={to}
+      end={end}
       title={collapsed ? label : undefined}
       className={({ isActive }) =>
         cn(
           'flex items-center rounded-2xl py-3 text-sm transition-all duration-200',
           collapsed ? 'justify-center px-0 mx-2' : 'gap-3 px-3 mx-4',
           isActive
-            ? 'bg-[var(--color-primary)] text-white font-semibold shadow-[var(--shadow-soft)]'
-            : 'text-muted hover:bg-white/70 hover:text-foreground dark:hover:bg-white/10',
+            ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)] font-semibold'
+            : 'text-muted hover:bg-[var(--color-primary-soft)]/60 hover:text-[var(--color-primary)]',
         )
       }
     >
@@ -51,47 +51,7 @@ function SidebarLink({
   );
 }
 
-function UtilitySidebarLinks({ collapsed }: { collapsed: boolean }) {
-  const links = [
-    { label: 'Account', icon: User, to: '/settings/account' },
-    { label: 'Notifications', icon: Bell, to: '/settings/notifications' },
-    { label: 'Preferences', icon: SlidersHorizontal, to: '/settings/preferences' },
-  ] as const;
-
-  return (
-    <div className="px-3 pb-1">
-      {!collapsed && (
-        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-muted">
-          Settings
-        </p>
-      )}
-      <div className="space-y-0.5">
-        {links.map(({ label, icon: Icon, to }) => (
-          <NavLink
-            key={label}
-            to={to}
-            title={collapsed ? label : undefined}
-            className={({ isActive }) =>
-              cn(
-                'flex w-full items-center rounded-xl py-2 text-sm transition-colors',
-                collapsed ? 'justify-center px-0' : 'gap-3 px-3',
-                isActive
-                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)] font-semibold'
-                  : 'text-muted hover:bg-white/70 hover:text-foreground dark:hover:bg-white/10',
-              )
-            }
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            {!collapsed && <span className="font-medium">{label}</span>}
-          </NavLink>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function HiringManagerLayout({ children }: HiringManagerLayoutProps) {
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -151,16 +111,19 @@ export function HiringManagerLayout({ children }: HiringManagerLayoutProps) {
             icon={Briefcase}
             label="Job Postings"
             collapsed={collapsed}
+            end
+          />
+          <SidebarLink
+            to="/jobs/create"
+            icon={Plus}
+            label="Create Job"
+            collapsed={collapsed}
           />
         </nav>
-        
-        <div className="mt-auto border-t border-border/60 pt-3">
-          <UtilitySidebarLinks collapsed={collapsed} />
-        </div>
       </aside>
       
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="glass-panel flex h-[64px] shrink-0 items-center justify-between border-b border-border/70 px-4 sm:px-6 lg:px-8">
+        <header className="glass-panel relative z-20 flex h-[64px] shrink-0 items-center justify-between border-b border-border/70 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <button
               type="button"
@@ -191,46 +154,15 @@ export function HiringManagerLayout({ children }: HiringManagerLayoutProps) {
                 className="h-9 w-[250px] rounded-lg border border-border/70 bg-white/75 py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted/80 outline-none transition focus:border-[var(--color-primary)]/40 dark:bg-white/10"
               />
             </div>
-            <Link
-              to="/jobs/create"
-              className="hidden sm:flex items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-3.5 py-2 text-sm font-semibold text-white shadow-[var(--shadow-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--color-primary)]/90"
-            >
-              <Plus className="-ml-0.5 h-4 w-4" strokeWidth={2.5} />
-              Create Job
-            </Link>
-            
-            <div className="mx-1 hidden h-6 w-px bg-border/70 sm:block" />
-            
             <ThemePreferenceControl buttonClassName="hover:bg-white/70 dark:hover:bg-white/10" />
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen((o) => !o)}
-              aria-expanded={notificationsOpen}
-              aria-controls={
-                notificationsOpen ? 'notification-panel' : undefined
-              }
-              aria-haspopup="dialog"
-              className={cn(
-                'relative rounded-full p-2 text-muted transition-colors hover:bg-white/70 hover:text-foreground dark:hover:bg-white/10',
-                'outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
-                notificationsOpen && 'bg-white/70 text-foreground dark:bg-white/10',
-              )}
-              aria-label="Notifications"
-            >
-              <Bell className="h-5 w-5" strokeWidth={2} />
-            </button>
+            <ProfileMenu />
           </div>
         </header>
-        
+
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1400px]">{children}</div>
         </div>
       </div>
-
-      <NotificationPanel
-        open={notificationsOpen}
-        onOpenChange={setNotificationsOpen}
-      />
     </div>
   );
 }

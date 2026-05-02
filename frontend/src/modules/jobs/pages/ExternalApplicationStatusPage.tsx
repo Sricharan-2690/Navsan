@@ -104,10 +104,10 @@ function StatusHero({ eyebrow, title, description, meta }: StatusHeroProps) {
         buttonClassName="text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-offset-slate-950"
       />
       <div className="relative z-10 mx-auto max-w-4xl px-4 pb-16 pt-14 sm:px-6 sm:pb-20 sm:pt-16">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-300/95 sm:text-xs">
+        <p className="text-overline uppercase text-sky-300/95">
           {eyebrow}
         </p>
-        <h1 className="mt-3 font-sans text-3xl font-bold tracking-tight text-white sm:text-4xl">
+        <h1 className="mt-3 font-sans text-display-md text-white">
           {title}
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200/95 sm:text-base">

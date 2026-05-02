@@ -465,8 +465,8 @@ function ApplicationRecruiterProfile({ profile, backTo }: ApplicationRecruiterPr
             <p className="text-xs font-black uppercase tracking-[0.15em] text-[var(--color-success)]">
               {ev.decision === 'strong_hire' ? 'Strong match' : 'Candidate profile'}
             </p>
-            <h1 className="mt-1 text-xl font-bold text-foreground">{profile.fullName}</h1>
-            <p className="text-sm text-muted">{displayRole}</p>
+            <h1 className="mt-1 text-heading-card text-foreground">{profile.fullName}</h1>
+            <p className="text-body-sm text-muted">{displayRole}</p>
 
             <div className="mt-3 rounded-lg border border-[var(--color-success)]/20 bg-[var(--color-success-soft)] px-2.5 py-1.5">
               <p className="text-[9px] font-black uppercase tracking-[0.15em] text-[var(--color-success)]">Sara recommends</p>

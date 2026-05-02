@@ -44,6 +44,92 @@
   --radius-sm: 0.5rem;
   --radius-md: 0.875rem;
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+  /* Typography — primitive scale (raw values).
+   * Edit these to retune the global ramp. Components must NOT reference these
+   * directly — they reference the semantic tokens below. */
+  --font-size-3xs: 0.625rem;   /* 10px */
+  --font-size-2xs: 0.6875rem;  /* 11px */
+  --font-size-xs: 0.75rem;     /* 12px */
+  --font-size-sm: 0.875rem;    /* 14px */
+  --font-size-base: 1rem;      /* 16px */
+  --font-size-lg: 1.125rem;    /* 18px */
+  --font-size-xl: 1.25rem;     /* 20px */
+  --font-size-2xl: 1.5rem;     /* 24px */
+  --font-size-3xl: 1.875rem;   /* 30px */
+  --font-size-4xl: 2.25rem;    /* 36px */
+  --font-size-5xl: 3rem;       /* 48px */
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  --tracking-tighter: -0.025em;
+  --tracking-tight: -0.012em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.04em;
+  --tracking-widest: 0.18em;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+
+  /* Typography — semantic tokens (named by usage).
+   * Components reference these (via Tailwind classes like `text-heading-page`).
+   * To change "all card titles" globally, edit the size/leading/weight here. */
+  --text-display-lg-size: var(--font-size-5xl);
+  --text-display-lg-leading: var(--leading-tight);
+  --text-display-lg-tracking: var(--tracking-tighter);
+  --text-display-lg-weight: var(--weight-bold);
+
+  --text-display-md-size: var(--font-size-4xl);
+  --text-display-md-leading: var(--leading-tight);
+  --text-display-md-tracking: var(--tracking-tight);
+  --text-display-md-weight: var(--weight-semibold);
+
+  --text-heading-page-size: var(--font-size-3xl);
+  --text-heading-page-leading: var(--leading-snug);
+  --text-heading-page-tracking: var(--tracking-tight);
+  --text-heading-page-weight: var(--weight-bold);
+
+  --text-heading-section-size: var(--font-size-2xl);
+  --text-heading-section-leading: var(--leading-snug);
+  --text-heading-section-tracking: var(--tracking-tight);
+  --text-heading-section-weight: var(--weight-semibold);
+
+  --text-heading-card-size: var(--font-size-lg);
+  --text-heading-card-leading: var(--leading-snug);
+  --text-heading-card-tracking: var(--tracking-normal);
+  --text-heading-card-weight: var(--weight-semibold);
+
+  --text-body-lg-size: var(--font-size-lg);
+  --text-body-lg-leading: var(--leading-relaxed);
+  --text-body-lg-tracking: var(--tracking-normal);
+  --text-body-lg-weight: var(--weight-regular);
+
+  --text-body-md-size: var(--font-size-base);
+  --text-body-md-leading: var(--leading-relaxed);
+  --text-body-md-tracking: var(--tracking-normal);
+  --text-body-md-weight: var(--weight-regular);
+
+  --text-body-sm-size: var(--font-size-sm);
+  --text-body-sm-leading: var(--leading-normal);
+  --text-body-sm-tracking: var(--tracking-normal);
+  --text-body-sm-weight: var(--weight-regular);
+
+  --text-caption-size: var(--font-size-xs);
+  --text-caption-leading: var(--leading-normal);
+  --text-caption-tracking: var(--tracking-normal);
+  --text-caption-weight: var(--weight-medium);
+
+  --text-overline-size: var(--font-size-2xs);
+  --text-overline-leading: var(--leading-normal);
+  --text-overline-tracking: var(--tracking-widest);
+  --text-overline-weight: var(--weight-bold);
+
   --sidebar-width-expanded: 15.5rem;
   --sidebar-width-collapsed: 4.5rem;
 }

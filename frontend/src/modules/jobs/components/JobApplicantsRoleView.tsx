@@ -446,7 +446,7 @@ export function JobApplicantsRoleView({
                 {job.department || 'General'}
               </span>
             </div>
-            <h1 className="text-[1.75rem] font-bold tracking-tight text-foreground">
+            <h1 className="text-display-md text-foreground">
               {job.title}
             </h1>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-muted">
@@ -478,12 +478,12 @@ export function JobApplicantsRoleView({
                 key={card.label}
                 className="rounded-xl border border-border/70 bg-white/75 p-3 dark:bg-white/5"
               >
-                <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-muted">
+                <div className="mb-2 flex items-center justify-between text-overline uppercase text-muted">
                   <span>{card.label}</span>
                   <span>{pct}%</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <p className="text-3xl font-bold tabular-nums text-foreground">{card.value}</p>
+                  <p className="text-display-md tabular-nums text-foreground">{card.value}</p>
                   <span className="rounded-full bg-[var(--color-primary-soft)] p-1.5 text-[var(--color-primary)]">
                     <Icon className="h-4 w-4" />
                   </span>
@@ -503,13 +503,13 @@ export function JobApplicantsRoleView({
       <div className="mt-4 rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-foreground">
+            <h2 className="inline-flex items-center gap-2 text-heading-section text-foreground">
               Candidate pipeline
               <span className="rounded-full bg-muted-surface px-2 py-0.5 text-sm font-semibold text-muted">
                 {sortedApplicants.length}
               </span>
             </h2>
-            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted">
+            <p className="mt-1 inline-flex items-center gap-1.5 text-caption text-muted">
               <ListChecks className="h-3.5 w-3.5" />
               Ranked by SARA match
             </p>

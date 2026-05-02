@@ -430,8 +430,8 @@ function StepHeader({
         <Icon className="h-5 w-5" strokeWidth={2} />
       </div>
       <div>
-        <h2 className="text-lg font-bold tracking-tight text-foreground">{title}</h2>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">{description}</p>
+        <h2 className="text-heading-card text-foreground">{title}</h2>
+        <p className="mt-1 text-body-sm text-[var(--color-muted)]">{description}</p>
       </div>
     </div>
   );
@@ -552,10 +552,10 @@ export function CreateJob() {
           <p className="text-xs font-semibold uppercase tracking-wide text-muted lg:hidden">
             Step {Math.min(step, 8)} of 8 · {STEPS[step - 1]?.label}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-heading-page text-foreground">
             Create new job
           </h1>
-          <p className="mt-2 max-w-2xl text-base text-[var(--color-muted)]">
+          <p className="mt-2 max-w-2xl text-body-md text-[var(--color-muted)]">
             Define the role, ideal candidate, and evaluation plan. Sara will draft
             a professional job description from your inputs.
           </p>
@@ -1145,10 +1145,10 @@ export function CreateJob() {
                     <CheckSquare className="h-5 w-5" strokeWidth={2} />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold tracking-tight text-foreground">
+                    <h2 className="text-heading-card text-foreground">
                       Scoring Criteria
                     </h2>
-                    <p className="mt-1 text-sm text-[var(--color-muted)]">
+                    <p className="mt-1 text-body-sm text-[var(--color-muted)]">
                       Rate how important each area is for this role, from 1 (low priority) to 10 (critical).
                     </p>
                   </div>
