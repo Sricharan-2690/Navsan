@@ -88,6 +88,8 @@ async function seed() {
       match_threshold: 75
     };
 
+    // Per LLD Section 2.3 hybrid: scalars stay flat, the 7 display/AI-input
+    // fields live inside job_metadata JSONB.
     const jobData = {
       title: job_posting.role_overview.job_title,
       description: job_posting.candidate_expectation,
@@ -95,18 +97,20 @@ async function seed() {
       work_type: job_posting.role_overview.work_type,
       employment_type: job_posting.role_overview.employment_type,
       required_experience_years: job_posting.role_overview.required_experience_years,
-      salary_range: JSON.stringify(job_posting.role_overview.salary_range),
       opening_date: job_posting.role_overview.opening_date,
       closing_date: job_posting.role_overview.closing_date,
       skill_requirement_level: job_posting.skill_requirement_level,
-      onboarding_training: job_posting.onboarding_training,
-      core_skills: JSON.stringify(job_posting.core_skills),
-      evaluation_criteria: JSON.stringify(job_posting.evaluation_criteria),
-      red_flags: JSON.stringify(job_posting.red_flags),
-      nice_to_have: JSON.stringify(job_posting.nice_to_have),
-      candidate_expectation: job_posting.candidate_expectation,
       match_threshold: job_posting.match_threshold,
-      created_by: user.id
+      created_by: user.id,
+      job_metadata: JSON.stringify({
+        salary_range: job_posting.role_overview.salary_range,
+        core_skills: job_posting.core_skills,
+        evaluation_criteria: job_posting.evaluation_criteria,
+        red_flags: job_posting.red_flags,
+        nice_to_have: job_posting.nice_to_have,
+        onboarding_training: job_posting.onboarding_training,
+        candidate_expectation: job_posting.candidate_expectation,
+      }),
     };
 
     await tdb('jobs').insert(jobData);

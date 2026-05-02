@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- Job listings
+-- Hybrid model per LLD Section 2.3 (extended): scalar columns are real
+-- query/filter targets the recruiter UI sorts on; everything else lives in
+-- the job_metadata JSONB. Same pattern your LLD uses for ai_reports.combined_report.
 CREATE TABLE IF NOT EXISTS jobs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     title VARCHAR(255) NOT NULL,
@@ -25,21 +28,26 @@ CREATE TABLE IF NOT EXISTS jobs (
     match_threshold INTEGER DEFAULT 60,
     created_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    -- Scalar query targets (filter / sort / range / auto-close)
     opening_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     closing_date TIMESTAMP WITH TIME ZONE,
     work_type VARCHAR(50),
     employment_type VARCHAR(50),
     required_experience_years NUMERIC(4,2),
-    salary_range JSONB,
     skill_requirement_level VARCHAR(20),
-    onboarding_training VARCHAR(50),
-    core_skills JSONB,
-    evaluation_criteria JSONB,
-    red_flags JSONB,
-    nice_to_have JSONB,
-    candidate_expectation TEXT,
+    -- Display / AI-input only:
+    --   salary_range, core_skills, evaluation_criteria, red_flags,
+    --   nice_to_have, onboarding_training, candidate_expectation
+    job_metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Index supports the lazy auto-close in jobs.service.ts:
+--   WHERE status = 'active' AND closing_date <= NOW()
+-- Partial — most jobs have no expiry, so we don't index NULL rows.
+CREATE INDEX IF NOT EXISTS idx_jobs_closing_date
+ON jobs (closing_date)
+WHERE closing_date IS NOT NULL;
 
 -- Candidates (one record per person per tenant, email is unique)
 CREATE TABLE IF NOT EXISTS candidates (
