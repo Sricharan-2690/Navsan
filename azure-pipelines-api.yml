@@ -207,7 +207,11 @@ stages:
                         image: $(acrLoginServer)/$(apiImageRepository):${IMAGE_TAG}
                         env:
                           - name: NODE_ENV
-                            value: development
+                            value: production
+                          - name: ALLOW_DEV_AUTH
+                            value: "true"
+                          - name: PRETTY_LOGS
+                            value: "false"
                           - name: PORT
                             value: "3000"
                           - name: API_VERSION

@@ -13,13 +13,11 @@
 import pino from 'pino';
 import { envConfig } from '../config/env.js';
 
-const isDev = envConfig.NODE_ENV !== 'production';
-
 export const logger = pino({
   level: envConfig.LOG_LEVEL,
 
   // Pretty-print locally; raw JSON in production (stdout → Azure Monitor / Log Analytics)
-  transport: isDev
+  transport: envConfig.PRETTY_LOGS
     ? {
         target: 'pino-pretty',
         options: {

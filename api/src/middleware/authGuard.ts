@@ -27,7 +27,7 @@ export async function authGuard(
   const authHeader = request.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    if (envConfig.NODE_ENV !== 'production') {
+    if (envConfig.ALLOW_DEV_AUTH) {
       // Mock user in dev mode when auth is not passed
       request.user = {
         id: '33333333-3333-3333-3333-333333333333', // Navsan Admin UUID from seed.sql
@@ -49,7 +49,7 @@ export async function authGuard(
   const token = authHeader.split(' ')[1];
 
   // Developer easy bypass
-  if (envConfig.NODE_ENV !== 'production' && token === 'super-test') {
+  if (envConfig.ALLOW_DEV_AUTH && token === 'super-test') {
     request.user = {
       id: '33333333-3333-3333-3333-333333333330',
       email: 'platform.admin@talentbridge.local',
@@ -58,7 +58,7 @@ export async function authGuard(
     return;
   }
 
-  if (envConfig.NODE_ENV !== 'production' && token === 'test') {
+  if (envConfig.ALLOW_DEV_AUTH && token === 'test') {
     request.user = {
       id: '33333333-3333-3333-3333-333333333331', // Mock admin ID matching seed data
       email: 'admin@navsan.com',
@@ -102,7 +102,7 @@ export async function authGuard(
     });
 
   } catch (error) {
-    if (envConfig.NODE_ENV !== 'production') {
+    if (envConfig.ALLOW_DEV_AUTH) {
       request.log.info('JWT verification failed, but bypassing for development mode.');
       request.user = {
         id: '33333333-3333-3333-3333-333333333331', // Mock admin ID

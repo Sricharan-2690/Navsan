@@ -17,6 +17,8 @@ export const envConfig = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   PORT: Number(process.env.PORT) || 3000,
   API_VERSION: process.env.API_VERSION || 'v1',
+  ALLOW_DEV_AUTH: process.env.ALLOW_DEV_AUTH === 'true' || process.env.NODE_ENV !== 'production',
+  PRETTY_LOGS: process.env.PRETTY_LOGS === 'true' || (process.env.PRETTY_LOGS !== 'false' && process.env.NODE_ENV !== 'production'),
 
   MASTER_DB_HOST: process.env.MASTER_DB_HOST || 'localhost',
   MASTER_DB_PORT: Number(process.env.MASTER_DB_PORT) || 5432,

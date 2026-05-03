@@ -17,13 +17,13 @@ import { swaggerPlugin } from './plugins/swagger.js';
 import { corsPlugin } from './plugins/cors.js';
 import { rateLimitPlugin } from './plugins/rateLimit.js';
 
-const isDev = envConfig.NODE_ENV !== 'production';
+const usePrettyLogs = envConfig.PRETTY_LOGS;
 
 const app = Fastify({
   logger: {
     level: envConfig.LOG_LEVEL,
     // Pretty-print in dev; raw JSON in production (stdout → Azure Monitor)
-    ...(isDev
+    ...(usePrettyLogs
       ? {
         transport: {
           target: 'pino-pretty',
