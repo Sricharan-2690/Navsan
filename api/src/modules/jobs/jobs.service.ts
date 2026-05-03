@@ -8,6 +8,16 @@ import {
   JobUpdateInput,
 } from './jobs.types.js';
 
+const recruiterPipelineStatuses = [
+  'shortlisted',
+  'technical_interview',
+  'hr_round',
+  'offer',
+  'selected',
+  'rejected',
+  'next_stage', // legacy status kept for already-created rows
+];
+
 /**
  * Split a flat input into scalar columns + the JSONB metadata fields per
  * LLD Section 2.3 hybrid. Returns `[scalars, metadata]` where:
@@ -66,10 +76,12 @@ export async function listJobsService(
       'jobs.*',
       db.raw('COUNT(applications.id)::int as applied_count'),
       db.raw(
-        `COALESCE(SUM(CASE WHEN applications.status IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as evaluated_count`,
+        `COALESCE(SUM(CASE WHEN applications.status = ANY(?::text[]) THEN 1 ELSE 0 END), 0)::int as evaluated_count`,
+        [recruiterPipelineStatuses],
       ),
       db.raw(
-        `COALESCE(SUM(CASE WHEN applications.status NOT IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as pending_candidates_count`,
+        `COALESCE(SUM(CASE WHEN applications.status <> ALL(?::text[]) THEN 1 ELSE 0 END), 0)::int as pending_candidates_count`,
+        [recruiterPipelineStatuses],
       ),
     )
     .where('jobs.status', 'active')
@@ -117,10 +129,12 @@ export async function getJobService(db: Knex, id: string): Promise<Job | undefin
       'jobs.*',
       db.raw('COUNT(applications.id)::int as applied_count'),
       db.raw(
-        `COALESCE(SUM(CASE WHEN applications.status IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as evaluated_count`,
+        `COALESCE(SUM(CASE WHEN applications.status = ANY(?::text[]) THEN 1 ELSE 0 END), 0)::int as evaluated_count`,
+        [recruiterPipelineStatuses],
       ),
       db.raw(
-        `COALESCE(SUM(CASE WHEN applications.status NOT IN ('shortlisted', 'rejected', 'next_stage', 'selected') THEN 1 ELSE 0 END), 0)::int as pending_candidates_count`,
+        `COALESCE(SUM(CASE WHEN applications.status <> ALL(?::text[]) THEN 1 ELSE 0 END), 0)::int as pending_candidates_count`,
+        [recruiterPipelineStatuses],
       ),
     )
     .where('jobs.id', id)
@@ -169,6 +183,7 @@ export async function getJobCandidatesService(db: Knex, jobId: string): Promise<
       'applications.status',
       'applications.stage',
       'applications.stage1_score',
+      'applications.stage1_diagnostics',
       'applications.resume_blob_url',
       'applications.audio_blob_url',
       'applications.submitted_at as applied_at',
@@ -211,6 +226,7 @@ export async function getJobCandidatesService(db: Knex, jobId: string): Promise<
       status: row.status,
       stage: row.stage,
       stage1_score: row.stage1_score,
+      stage1_diagnostics: row.stage1_diagnostics,
       resume_blob_url: row.resume_blob_url,
       audio_blob_url: row.audio_blob_url,
       applied_at: row.applied_at,

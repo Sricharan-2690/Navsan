@@ -31,6 +31,8 @@ npm-debug.log*
 
 # Testing
 coverage/
+.coverage
+coverage.xml
 .pytest_cache/
 htmlcov/
 

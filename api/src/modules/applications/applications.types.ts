@@ -7,8 +7,10 @@ export interface ApplicationStatus {
   PROCESSING: 'processing';
   REVIEW_READY: 'review_ready';
   SHORTLISTED: 'shortlisted';
+  TECHNICAL_INTERVIEW: 'technical_interview';
+  HR_ROUND: 'hr_round';
+  OFFER: 'offer';
   REJECTED: 'rejected';
-  NEXT_STAGE: 'next_stage';
   SELECTED: 'selected';
 }
 
@@ -60,6 +62,7 @@ export interface Application {
   stage2_interview_context?: Record<string, unknown> | null;
   stage: number;
   stage1_score: number | null;
+  stage1_diagnostics?: Record<string, unknown> | null;
   submitted_at: string;
   updated_at: string;
   years_of_experience?: number | null;

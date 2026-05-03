@@ -4,16 +4,72 @@ import { getTenantDb } from '../../db/getTenantDb.js';
 import fs from 'fs';
 import path from 'path';
 
+type CreateTenantBody = {
+  name: string;
+  subdomain: string;
+  db_name: string;
+  plan: string;
+  primary_color?: string;
+  secondary_color?: string;
+  logo_url?: string;
+  favicon_url?: string;
+};
+
+function assertSuperAdmin(request: FastifyRequest, reply: FastifyReply): boolean {
+  if (request.user?.role !== 'super_admin') {
+    reply.status(403).send({ error: 'Forbidden: Super Admin access required' });
+    return false;
+  }
+  return true;
+}
+
+function normalizeSubdomain(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
+function normalizeDbName(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+}
+
+export async function listTenantsController(request: FastifyRequest, reply: FastifyReply) {
+  if (!assertSuperAdmin(request, reply)) return;
+
+  const tenants = await masterDb('tenants')
+    .leftJoin('tenant_branding', 'tenants.id', 'tenant_branding.tenant_id')
+    .leftJoin('tenant_billing', 'tenants.id', 'tenant_billing.tenant_id')
+    .select(
+      'tenants.id',
+      'tenants.name',
+      'tenants.subdomain',
+      'tenants.db_name',
+      'tenants.plan',
+      'tenants.status',
+      'tenants.created_at',
+      'tenants.updated_at',
+      'tenant_branding.logo_url',
+      'tenant_branding.primary_color',
+      'tenant_branding.secondary_color',
+      'tenant_branding.favicon_url',
+      'tenant_billing.plan_type',
+      'tenant_billing.billing_cycle',
+      'tenant_billing.amount',
+      'tenant_billing.currency',
+      'tenant_billing.next_billing_date',
+    )
+    .orderBy('tenants.created_at', 'desc');
+
+  return reply.send({ tenants });
+}
+
 export async function createTenantController(
-  request: FastifyRequest<{ Body: { name: string; subdomain: string; db_name: string; plan: string } }>,
+  request: FastifyRequest<{ Body: CreateTenantBody }>,
   reply: FastifyReply
 ) {
-  // Only super_admin can create tenants
-  if (request.user?.role !== 'super_admin') {
-    return reply.status(403).send({ error: 'Forbidden: Super Admin access required' });
-  }
+  if (!assertSuperAdmin(request, reply)) return;
 
-  const { name, subdomain, db_name, plan } = request.body;
+  const { name, plan } = request.body;
+  const subdomain = normalizeSubdomain(request.body.subdomain || '');
+  const db_name = normalizeDbName(request.body.db_name || '');
   if (!name || !subdomain || !db_name || !plan) {
     return reply.status(400).send({ error: 'Missing required tenant fields' });
   }
@@ -28,7 +84,10 @@ export async function createTenantController(
     // 2. Create physical Postgres Database on the Flexible Server
     // Node-pg / Knex doesn't allow prepared statements for CREATE DATABASE (it throws syntax errors),
     // so we must use a strictly sanitized raw string.
-    const sanitizedDbName = db_name.replace(/[^a-zA-Z0-9_]/g, '');
+    const sanitizedDbName = normalizeDbName(db_name);
+    if (!sanitizedDbName) {
+      return reply.status(400).send({ error: 'Invalid tenant database name' });
+    }
     await masterDb.raw(`CREATE DATABASE ${sanitizedDbName}`);
 
     // 3. Connect to new tenant DB
@@ -54,6 +113,14 @@ export async function createTenantController(
       plan_type: plan,
       billing_cycle: 'monthly',
       amount: plan === 'enterprise' ? 1000 : 99 
+    });
+
+    await masterDb('tenant_branding').insert({
+      tenant_id: tenant.id,
+      logo_url: request.body.logo_url || null,
+      primary_color: request.body.primary_color || '#f97316',
+      secondary_color: request.body.secondary_color || '#0f172a',
+      favicon_url: request.body.favicon_url || null,
     });
 
     request.log.info({ step: 'tenant_created', tenant_id: tenant.id, db_name: sanitizedDbName });

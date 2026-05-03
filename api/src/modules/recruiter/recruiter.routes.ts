@@ -5,7 +5,7 @@ import { authGuard } from '../../middleware/authGuard.js';
 import { RecruiterActionInput } from './recruiter.types.js';
 
 export async function recruiterRoutes(app: FastifyInstance) {
-  // POST action: shortlist / reject / next_stage — recruiter only
+  // POST action: shortlist / technical interview / HR round / offer / select / reject — recruiter only
   app.post<{ Params: { id: string }; Body: RecruiterActionInput }>(
     '/applications/:id/actions',
     { preHandler: [tenantContextMiddleware, authGuard] },

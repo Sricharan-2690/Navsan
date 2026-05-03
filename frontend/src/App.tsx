@@ -1,7 +1,7 @@
 import { AppProviders } from '@/app/providers/AppProviders';
 import { AppRoutes } from '@/app/routes/AppRoutes';
 
-export default function App() {
+export function App() {
   return (
     <AppProviders>
       <AppRoutes />

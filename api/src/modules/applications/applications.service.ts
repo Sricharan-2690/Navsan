@@ -91,6 +91,7 @@ export async function getApplicationService(db: Knex, id: string): Promise<any> 
     ? {
         stage: 1,
         screening_result: { score: application.stage1_score },
+        diagnostics: parseJsonValue((application as any).stage1_diagnostics),
         sensitive_data: {
           location: {
             city: candidate?.current_city || null,
@@ -117,6 +118,7 @@ export async function getApplicationService(db: Knex, id: string): Promise<any> 
   const applicationOut = {
     ...application,
     skills: parseJsonValue((application as any).skills),
+    stage1_diagnostics: parseJsonValue((application as any).stage1_diagnostics),
     stage2_interview_context: parseJsonValue((application as any).stage2_interview_context),
   };
 
@@ -151,6 +153,7 @@ export async function submitAudioService(
   const update: Record<string, unknown> = {
     audio_blob_url: audioBlobUrl,
     form_data: formResponses,
+    stage: 2,
     status: 'processing',
     updated_at: db.fn.now(),
   };

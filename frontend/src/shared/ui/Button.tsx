@@ -1,33 +1,33 @@
-import { type ButtonHTMLAttributes, forwardRef } from 'react';
-import { cn } from '@/shared/utils/cn';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { cn } from '@/shared/ui/cn';
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'cta' | 'outline' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  icon?: ReactNode;
 };
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  function Button(
-    { className, variant = 'primary', type = 'button', ...props },
-    ref,
-  ) {
-    return (
-      <button
-        ref={ref}
-        type={type}
-        className={cn(
-          'inline-flex items-center justify-center rounded-[var(--radius-md)] px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50',
-          variant === 'primary' &&
-            'bg-[var(--color-primary)] text-[var(--color-primary-foreground)] shadow-[var(--shadow-soft)] hover:-translate-y-0.5 hover:opacity-95',
-          variant === 'cta' &&
-            'bg-[var(--color-cta)] text-[var(--color-cta-foreground)] shadow-[var(--shadow-soft)] hover:-translate-y-0.5 hover:opacity-95',
-          variant === 'outline' &&
-            'border border-[var(--color-border)] bg-white/55 text-[var(--color-foreground)] hover:bg-white/80 dark:bg-white/5 dark:hover:bg-white/10',
-          variant === 'ghost' &&
-            'bg-transparent text-[var(--color-foreground)] hover:bg-white/60 dark:hover:bg-white/10',
-          className,
-        )}
-        {...props}
-      />
-    );
-  },
-);
+const variantClass: Record<ButtonVariant, string> = {
+  primary: 'border-accent bg-accent text-accent-ink hover:border-accent-hover hover:bg-accent-hover',
+  secondary: 'border-line bg-surface text-ink hover:border-accent-line hover:bg-accent-soft',
+  ghost: 'border-transparent bg-transparent text-muted hover:bg-accent-soft hover:text-ink',
+  danger: 'border-red-200 bg-white text-bad hover:bg-red-50',
+};
+
+export function Button({ className, children, icon, variant = 'secondary', type = 'button', ...props }: ButtonProps) {
+  return (
+    <button
+      className={cn(
+        'tb-focus inline-flex h-9 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
+        variantClass[variant],
+        className,
+      )}
+      type={type}
+      {...props}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}

@@ -17,7 +17,6 @@
   <rect width="1920" height="520" fill="url(#sky)"/>
   <rect width="1920" height="520" fill="url(#glow)"/>
   <rect width="1920" height="520" fill="url(#accent)"/>
-  <!-- Abstract skyline / structure -->
   <g opacity="0.35" stroke="#94a3b8" stroke-width="1.2">
     <path d="M0 380 H1920"/>
     <path d="M120 520 V280 L200 220 L280 260 V520"/>
