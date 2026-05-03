@@ -105,24 +105,10 @@ stages:
               inlineScript: |
                 set -euo pipefail
 
-                ACR_ID="$(az acr show --name "$(acrName)" --resource-group "$(resourceGroupName)" --query id -o tsv)"
-                API_PRINCIPAL_ID="$(az containerapp identity assign \
+                az containerapp identity assign \
                   --name "$(apiContainerAppName)" \
                   --resource-group "$(resourceGroupName)" \
-                  --system-assigned \
-                  --query principalId -o tsv)"
-
-                az role assignment create \
-                  --assignee "${API_PRINCIPAL_ID}" \
-                  --role AcrPull \
-                  --scope "${ACR_ID}" \
-                  --only-show-errors || true
-
-                az containerapp registry set \
-                  --name "$(apiContainerAppName)" \
-                  --resource-group "$(resourceGroupName)" \
-                  --server "$(acrLoginServer)" \
-                  --identity system
+                  --system-assigned >/dev/null
 
                 REDIS_PASSWORD="$(az redis list-keys \
                   --name "$(redisName)" \
@@ -166,73 +152,117 @@ stages:
                     --output none
                 fi
 
-                secrets=(
-                  "master-db-password=${MASTER_DB_PASSWORD_VALUE}"
-                  "redis-password=${REDIS_PASSWORD}"
-                  "storage-key=${STORAGE_KEY}"
-                  "internal-secret=${INTERNAL_SECRET_VALUE}"
-                  "candidate-session=${CANDIDATE_SESSION_SECRET_VALUE}"
-                )
-
-                if [ -n "${SENDGRID_API_KEY_VALUE}" ]; then
-                  secrets+=("sendgrid-key=${SENDGRID_API_KEY_VALUE}")
-                fi
-
-                if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ]; then
-                  secrets+=("recaptcha-secret=${RECAPTCHA_SECRET_KEY_VALUE}")
-                fi
-
-                az containerapp secret set \
-                  --name "$(apiContainerAppName)" \
-                  --resource-group "$(resourceGroupName)" \
-                  --secrets "${secrets[@]}"
-
                 IMAGE_TAG="$(Build.SourceVersion)"
-                env_vars=(
-                  NODE_ENV=development
-                  PORT=3000
-                  API_VERSION=v1
-                  LOG_LEVEL=info
-                  BASE_URL="$(apiUrl)"
-                  FRONTEND_URL="$(frontendUrl)"
-                  MASTER_DB_HOST="$(postgresHost)"
-                  MASTER_DB_PORT=5432
-                  MASTER_DB_NAME="$(postgresDatabase)"
-                  MASTER_DB_USER="$(postgresUser)"
-                  MASTER_DB_PASSWORD=secretref:master-db-password
-                  MASTER_DB_SSL=true
-                  REDIS_HOST="$(redisHost)"
-                  REDIS_PORT=6380
-                  REDIS_PASSWORD=secretref:redis-password
-                  REDIS_TLS=true
-                  AZURE_STORAGE_ACCOUNT="$(storageAccountName)"
-                  AZURE_STORAGE_KEY=secretref:storage-key
-                  AZURE_STORAGE_CONTAINER="$(storageContainerName)"
-                  INTERNAL_SECRET=secretref:internal-secret
-                  CANDIDATE_SESSION_SECRET=secretref:candidate-session
-                  AI_PIPELINE_URL="$(aiPipelineUrl)"
-                )
+
+                optional_secrets=""
+                optional_env=""
 
                 if [ -n "${SENDGRID_API_KEY_VALUE}" ]; then
-                  env_vars+=(SENDGRID_API_KEY=secretref:sendgrid-key)
+                  optional_secrets="${optional_secrets}
+                    - name: sendgrid-key
+                      value: \"${SENDGRID_API_KEY_VALUE}\""
+                  optional_env="${optional_env}
+                    - name: SENDGRID_API_KEY
+                      secretRef: sendgrid-key"
                 fi
 
                 if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ]; then
-                  env_vars+=(RECAPTCHA_SECRET_KEY=secretref:recaptcha-secret)
+                  optional_secrets="${optional_secrets}
+                    - name: recaptcha-secret
+                      value: \"${RECAPTCHA_SECRET_KEY_VALUE}\""
+                  optional_env="${optional_env}
+                    - name: RECAPTCHA_SECRET_KEY
+                      secretRef: recaptcha-secret"
                 fi
 
-                az containerapp ingress enable \
-                  --name "$(apiContainerAppName)" \
-                  --resource-group "$(resourceGroupName)" \
-                  --type external \
-                  --target-port 3000 \
-                  --transport auto
+                cat > api-containerapp.yaml <<YAML
+                properties:
+                  configuration:
+                    activeRevisionsMode: Single
+                    ingress:
+                      external: true
+                      targetPort: 3000
+                      transport: auto
+                      traffic:
+                        - latestRevision: true
+                          weight: 100
+                    registries:
+                      - server: $(acrLoginServer)
+                        identity: system
+                    secrets:
+                      - name: master-db-password
+                        value: "${MASTER_DB_PASSWORD_VALUE}"
+                      - name: redis-password
+                        value: "${REDIS_PASSWORD}"
+                      - name: storage-key
+                        value: "${STORAGE_KEY}"
+                      - name: internal-secret
+                        value: "${INTERNAL_SECRET_VALUE}"
+                      - name: candidate-session
+                        value: "${CANDIDATE_SESSION_SECRET_VALUE}"
+                ${optional_secrets}
+                  template:
+                    containers:
+                      - name: $(apiContainerAppName)
+                        image: $(acrLoginServer)/$(apiImageRepository):${IMAGE_TAG}
+                        env:
+                          - name: NODE_ENV
+                            value: development
+                          - name: PORT
+                            value: "3000"
+                          - name: API_VERSION
+                            value: v1
+                          - name: LOG_LEVEL
+                            value: info
+                          - name: BASE_URL
+                            value: "$(apiUrl)"
+                          - name: FRONTEND_URL
+                            value: "$(frontendUrl)"
+                          - name: MASTER_DB_HOST
+                            value: "$(postgresHost)"
+                          - name: MASTER_DB_PORT
+                            value: "5432"
+                          - name: MASTER_DB_NAME
+                            value: "$(postgresDatabase)"
+                          - name: MASTER_DB_USER
+                            value: "$(postgresUser)"
+                          - name: MASTER_DB_PASSWORD
+                            secretRef: master-db-password
+                          - name: MASTER_DB_SSL
+                            value: "true"
+                          - name: REDIS_HOST
+                            value: "$(redisHost)"
+                          - name: REDIS_PORT
+                            value: "6380"
+                          - name: REDIS_PASSWORD
+                            secretRef: redis-password
+                          - name: REDIS_TLS
+                            value: "true"
+                          - name: AZURE_STORAGE_ACCOUNT
+                            value: "$(storageAccountName)"
+                          - name: AZURE_STORAGE_KEY
+                            secretRef: storage-key
+                          - name: AZURE_STORAGE_CONTAINER
+                            value: "$(storageContainerName)"
+                          - name: INTERNAL_SECRET
+                            secretRef: internal-secret
+                          - name: CANDIDATE_SESSION_SECRET
+                            secretRef: candidate-session
+                          - name: AI_PIPELINE_URL
+                            value: "$(aiPipelineUrl)"
+                ${optional_env}
+                        resources:
+                          cpu: 0.5
+                          memory: 1Gi
+                    scale:
+                      minReplicas: 1
+                      maxReplicas: 3
+                YAML
 
                 az containerapp update \
                   --name "$(apiContainerAppName)" \
                   --resource-group "$(resourceGroupName)" \
-                  --image "$(acrLoginServer)/$(apiImageRepository):${IMAGE_TAG}" \
-                  --set-env-vars "${env_vars[@]}"
+                  --yaml api-containerapp.yaml
 
           - task: AzureCLI@2
             displayName: Smoke test API health endpoint
