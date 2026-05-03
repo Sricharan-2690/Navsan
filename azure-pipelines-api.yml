@@ -11,18 +11,12 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  # Required secret variables:
-  # - MASTER_DB_PASSWORD
-  # - INTERNAL_SECRET
-  # - CANDIDATE_SESSION_SECRET
-  # Optional secret variables:
-  # - SENDGRID_API_KEY
-  # - RECAPTCHA_SECRET_KEY
-  - group: talentbridge-api-dev
   - name: azureServiceConnection
     value: az-dev-svc
   - name: resourceGroupName
     value: rg-talentbridge-dev-cin
+  - name: keyVaultName
+    value: tb-sec-dev-kv-01
   - name: apiContainerAppName
     value: api-talentbridge-dev
   - name: acrName
@@ -140,22 +134,51 @@ stages:
                   --resource-group "$(resourceGroupName)" \
                   --query '[0].value' -o tsv)"
 
-                SENDGRID_API_KEY_VALUE="$(SENDGRID_API_KEY)"
-                RECAPTCHA_SECRET_KEY_VALUE="$(RECAPTCHA_SECRET_KEY)"
+                get_secret_or_empty() {
+                  az keyvault secret show \
+                    --vault-name "$(keyVaultName)" \
+                    --name "$1" \
+                    --query value -o tsv 2>/dev/null || true
+                }
+
+                MASTER_DB_PASSWORD_VALUE="$(get_secret_or_empty MASTER-DB-PASSWORD)"
+                INTERNAL_SECRET_VALUE="$(get_secret_or_empty INTERNAL-CALLBACK-TOKEN)"
+                CANDIDATE_SESSION_SECRET_VALUE="$(get_secret_or_empty CANDIDATE-SESSION-SECRET)"
+                SENDGRID_API_KEY_VALUE="$(get_secret_or_empty SENDGRID-API-KEY)"
+                RECAPTCHA_SECRET_KEY_VALUE="$(get_secret_or_empty RECAPTCHA-SECRET-KEY)"
+
+                if [ -z "${MASTER_DB_PASSWORD_VALUE}" ]; then
+                  echo "MASTER-DB-PASSWORD is missing in Key Vault $(keyVaultName)." >&2
+                  exit 1
+                fi
+
+                if [ -z "${INTERNAL_SECRET_VALUE}" ]; then
+                  echo "INTERNAL-CALLBACK-TOKEN is missing in Key Vault $(keyVaultName)." >&2
+                  exit 1
+                fi
+
+                if [ -z "${CANDIDATE_SESSION_SECRET_VALUE}" ]; then
+                  CANDIDATE_SESSION_SECRET_VALUE="$(openssl rand -base64 48)"
+                  az keyvault secret set \
+                    --vault-name "$(keyVaultName)" \
+                    --name CANDIDATE-SESSION-SECRET \
+                    --value "${CANDIDATE_SESSION_SECRET_VALUE}" \
+                    --output none
+                fi
 
                 secrets=(
-                  "master-db-password=$(MASTER_DB_PASSWORD)"
+                  "master-db-password=${MASTER_DB_PASSWORD_VALUE}"
                   "redis-password=${REDIS_PASSWORD}"
                   "storage-key=${STORAGE_KEY}"
-                  "internal-secret=$(INTERNAL_SECRET)"
-                  "candidate-session=$(CANDIDATE_SESSION_SECRET)"
+                  "internal-secret=${INTERNAL_SECRET_VALUE}"
+                  "candidate-session=${CANDIDATE_SESSION_SECRET_VALUE}"
                 )
 
-                if [ -n "${SENDGRID_API_KEY_VALUE}" ] && [ "${SENDGRID_API_KEY_VALUE}" != "\$(SENDGRID_API_KEY)" ]; then
+                if [ -n "${SENDGRID_API_KEY_VALUE}" ]; then
                   secrets+=("sendgrid-key=${SENDGRID_API_KEY_VALUE}")
                 fi
 
-                if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ] && [ "${RECAPTCHA_SECRET_KEY_VALUE}" != "\$(RECAPTCHA_SECRET_KEY)" ]; then
+                if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ]; then
                   secrets+=("recaptcha-secret=${RECAPTCHA_SECRET_KEY_VALUE}")
                 fi
 
@@ -190,11 +213,11 @@ stages:
                   AI_PIPELINE_URL="$(aiPipelineUrl)"
                 )
 
-                if [ -n "${SENDGRID_API_KEY_VALUE}" ] && [ "${SENDGRID_API_KEY_VALUE}" != "\$(SENDGRID_API_KEY)" ]; then
+                if [ -n "${SENDGRID_API_KEY_VALUE}" ]; then
                   env_vars+=(SENDGRID_API_KEY=secretref:sendgrid-key)
                 fi
 
-                if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ] && [ "${RECAPTCHA_SECRET_KEY_VALUE}" != "\$(RECAPTCHA_SECRET_KEY)" ]; then
+                if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ]; then
                   env_vars+=(RECAPTCHA_SECRET_KEY=secretref:recaptcha-secret)
                 fi
 

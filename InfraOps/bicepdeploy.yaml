@@ -127,3 +127,17 @@ stages:
                       --template-file $(bicepFile) \
                       --parameters @$(paramFile) \
                       postgresAdminPassword=$(POSTGRES_ADMIN_PASSWORD)
+
+              - task: AzureCLI@2
+                displayName: Store PostgreSQL password in Key Vault
+                inputs:
+                  azureSubscription: $(azureServiceConnection)
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: |
+                    set -euo pipefail
+                    az keyvault secret set \
+                      --vault-name tb-sec-${{ parameters.environment }}-kv-01 \
+                      --name MASTER-DB-PASSWORD \
+                      --value "$(POSTGRES_ADMIN_PASSWORD)" \
+                      --output none
