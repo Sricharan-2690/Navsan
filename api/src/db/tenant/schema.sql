@@ -76,13 +76,14 @@ CREATE TABLE IF NOT EXISTS applications (
     stage2_interview_context JSONB,
     stage INTEGER DEFAULT 1,
     stage1_score INTEGER CHECK (stage1_score BETWEEN 0 AND 100),
+    stage1_diagnostics JSONB,
     is_active BOOLEAN DEFAULT TRUE,
     submitted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     UNIQUE(candidate_id, job_id)
 );
 -- Status values: submitted, screening, awaiting_audio, processing, review_ready,
---                shortlisted, rejected, next_stage, selected
+--                shortlisted, technical_interview, hr_round, offer, selected, rejected
 
 -- AI consolidated reports
 CREATE TABLE IF NOT EXISTS ai_reports (

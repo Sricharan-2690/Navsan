@@ -49,6 +49,15 @@ export async function authGuard(
   const token = authHeader.split(' ')[1];
 
   // Developer easy bypass
+  if (envConfig.NODE_ENV !== 'production' && token === 'super-test') {
+    request.user = {
+      id: '33333333-3333-3333-3333-333333333330',
+      email: 'platform.admin@talentbridge.local',
+      role: 'super_admin',
+    };
+    return;
+  }
+
   if (envConfig.NODE_ENV !== 'production' && token === 'test') {
     request.user = {
       id: '33333333-3333-3333-3333-333333333331', // Mock admin ID matching seed data
@@ -106,5 +115,4 @@ export async function authGuard(
     return reply.status(401).send({ error: 'Invalid Token' });
   }
 }
-
 

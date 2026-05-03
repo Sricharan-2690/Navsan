@@ -115,14 +115,10 @@ export async function submitApplicationController(request: FastifyRequest, reply
   if (!job) return reply.status(404).send({ error: 'Job not found' });
 
   // --- Mandatory Skill Assessment Validation ---
-  let coreSkills: string[] = [];
-  try {
-    if (job.core_skills) {
-      coreSkills = typeof job.core_skills === 'string' ? JSON.parse(job.core_skills) : job.core_skills;
-    }
-  } catch (e) {
-    request.log.error('Failed to parse core_skills from job');
-  }
+  const formattedJob = formatJobResponse(job);
+  const coreSkills = Array.isArray(formattedJob.core_skills)
+    ? formattedJob.core_skills
+    : [];
 
   if (Array.isArray(coreSkills) && coreSkills.length > 0) {
     const candidateSkills = parsedFormData.skills || [];
@@ -217,7 +213,7 @@ export async function submitApplicationController(request: FastifyRequest, reply
       application_id: application.id,
       resume_blob_url: resumeBlobUrl,
       job_id,
-      job_details: job ? formatJobResponse(job) : null, // Pass full job details for Stage 1
+      job_details: formattedJob, // Pass full job details for Stage 1
       tenant_db_name: request.tenant?.db_name,
     });
   }

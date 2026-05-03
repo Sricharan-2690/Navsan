@@ -1,44 +1,121 @@
-@import './styles/theme.css';
-
-html,
-body,
-#root {
-  height: 100%;
-}
-
-#root {
-  position: relative;
-  isolation: isolate;
-}
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  html {
-    font-size: 16px;
-  }
-  body {
-    @apply font-sans text-base text-[var(--color-foreground)];
+:root {
+  color-scheme: light;
+  --tb-background: #f6f7f8;
+  --tb-surface: #ffffff;
+  --tb-raised: #fdfdfd;
+  --tb-line: #dce1e7;
+  --tb-ink: #111827;
+  --tb-muted: #667085;
+  --tb-accent: #f97316;
+  --tb-accent-hover: #ea580c;
+  --tb-accent-soft: #fff7ed;
+  --tb-accent-line: #fed7aa;
+  --tb-accent-ink: #ffffff;
+  --tb-good: #087f5b;
+  --tb-warn: #b7791f;
+  --tb-bad: #b42318;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--tb-background);
+  color: var(--tb-ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@layer components {
+  .tb-focus {
+    @apply outline-none focus-visible:shadow-focus focus-visible:ring-0;
   }
 
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--color-primary) 42%, transparent) transparent;
+  .login-page {
+    display: grid;
+    min-height: 100vh;
+    grid-template-columns: minmax(420px, 1.08fr) minmax(420px, 0.92fr);
+    background: #f5f7fb;
   }
 
-  *::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+  .login-brand {
+    position: relative;
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    background: linear-gradient(135deg, #fffaf5 0%, #fff2eb 44%, #ffc18f 100%);
+    padding: 2.75rem 4rem;
   }
 
-  *::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--color-primary) 35%, transparent);
-    border-radius: 999px;
+  .login-panel {
+    position: relative;
+    display: flex;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem;
   }
 
-  *::-webkit-scrollbar-track {
-    background: transparent;
+  .login-mobile-wordmark {
+    display: none;
+  }
+
+  .login-footer {
+    position: fixed;
+    right: 2rem;
+    bottom: 1.75rem;
+    font-size: 0.75rem;
+    color: var(--tb-muted);
+  }
+
+  @media (max-width: 860px) {
+    .login-page {
+      display: block;
+    }
+
+    .login-brand {
+      display: none;
+    }
+
+    .login-panel {
+      padding: 2.5rem 1.5rem;
+    }
+
+    .login-mobile-wordmark {
+      display: block;
+    }
+
+    .login-footer {
+      display: none;
+    }
   }
 }

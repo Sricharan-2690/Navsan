@@ -7,6 +7,25 @@ import {
 } from './jobs.service.js';
 import { generateQuestionsQueue } from '../../queue/bullmq.js';
 
+function normalizeSkillList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => String(item).trim()).filter(Boolean);
+}
+
+function validateCreateJobInput(jobData: JobInput): string[] {
+  const errors: string[] = [];
+
+  if (!jobData.title?.trim()) errors.push('Job title is required');
+  if (!jobData.description?.trim()) errors.push('Job description is required');
+  if (!jobData.opening_date) errors.push('Opening date is required');
+  if (!jobData.closing_date) errors.push('Closing date is required');
+  if (normalizeSkillList(jobData.core_skills).length === 0) {
+    errors.push('At least one core skill is required for Stage 1 screening');
+  }
+
+  return errors;
+}
+
 export async function createJobController(
   request: FastifyRequest<{ Body: JobInput | JobPostingInput }>,
   reply: FastifyReply
@@ -41,6 +60,16 @@ export async function createJobController(
     };
   } else {
     jobData = body;
+  }
+
+  jobData.core_skills = normalizeSkillList(jobData.core_skills);
+
+  const validationErrors = validateCreateJobInput(jobData);
+  if (validationErrors.length > 0) {
+    return reply.status(400).send({
+      error: 'Invalid job payload',
+      details: validationErrors,
+    });
   }
 
   const job = await createJobService(db, jobData, user.id);
@@ -149,6 +178,16 @@ export async function updateJobController(
   // Prevent empty updates
   if (Object.keys(updateData).length === 0) {
     return reply.status(400).send({ error: 'No valid fields provided for update' });
+  }
+
+  if (updateData.core_skills !== undefined) {
+    updateData.core_skills = normalizeSkillList(updateData.core_skills);
+    if (updateData.core_skills.length === 0) {
+      return reply.status(400).send({
+        error: 'Invalid job payload',
+        details: ['At least one core skill is required for Stage 1 screening'],
+      });
+    }
   }
 
   const job = await updateJobService(db, request.params.id, updateData);

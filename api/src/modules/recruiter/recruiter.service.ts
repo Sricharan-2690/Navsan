@@ -1,7 +1,23 @@
 import { Knex } from 'knex';
-import { RecruiterAction, RecruiterActionInput, ACTION_TO_STATUS } from './recruiter.types.js';
+import {
+  ACTION_TO_STATUS,
+  ALLOWED_RECRUITER_TRANSITIONS,
+  RecruiterAction,
+  RecruiterActionInput,
+  VALID_RECRUITER_ACTIONS,
+} from './recruiter.types.js';
 import { sendEmailQueue } from '../../queue/bullmq.js';
 import { envConfig } from '../../config/env.js';
+
+export class RecruiterActionError extends Error {
+  constructor(
+    message: string,
+    public readonly statusCode = 400
+  ) {
+    super(message);
+    this.name = 'RecruiterActionError';
+  }
+}
 
 export async function performRecruiterAction(
   db: Knex,
@@ -21,6 +37,17 @@ export async function performRecruiterAction(
     }
 
     const previousStatus = application.status;
+    if (!VALID_RECRUITER_ACTIONS.includes(input.action)) {
+      throw new RecruiterActionError(`Unsupported recruiter action: ${input.action}`);
+    }
+
+    const allowedActions = ALLOWED_RECRUITER_TRANSITIONS[previousStatus] || [];
+    if (!allowedActions.includes(input.action)) {
+      throw new RecruiterActionError(
+        `Cannot apply action "${input.action}" while application is "${previousStatus}"`
+      );
+    }
+
     const newStatus = ACTION_TO_STATUS[input.action];
 
     // 2. Log recruiter action (append-only audit trail)

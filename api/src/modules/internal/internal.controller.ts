@@ -37,17 +37,30 @@ export async function internalCallbackController(request: FastifyRequest, reply:
     const candidate = await tenantDb('candidates').where({ id: application.candidate_id }).first();
     const job = await tenantDb('jobs').where({ id: application.job_id }).first();
 
-    // Per LLD Section 5.1: Stage 1's only persistent output is applications.stage1_score
-    // and applications.status. Full AI reports + agent results are a Stage 2 concern
-    // (ai_reports / ai_agent_results), not Stage 1. So we just record the score and
-    // move the application to the next state.
     const score = screening_result?.score ?? 0;
     const threshold = job?.match_threshold || 60;
     const status = score >= threshold ? 'awaiting_audio' : 'rejected';
+    const diagnostics = {
+      score,
+      threshold,
+      outcome: status,
+      description: screening_result?.description ?? null,
+      gate_decision: body._diagnostics?.gate_decision ?? null,
+      gate_reason: body._diagnostics?.gate_reason ?? null,
+      risk_score: body._diagnostics?.risk_score ?? null,
+      matched_skills: body._diagnostics?.matched_skills ?? [],
+      missing_skills: body._diagnostics?.missing_skills ?? [],
+      processing_time_ms: body._diagnostics?.processing_time_ms ?? null,
+    };
 
     await tenantDb('applications')
       .where({ id: application_id })
-      .update({ status, stage1_score: score, updated_at: tenantDb.fn.now() });
+      .update({
+        status,
+        stage1_score: score,
+        stage1_diagnostics: JSON.stringify(diagnostics),
+        updated_at: tenantDb.fn.now(),
+      });
 
     if (candidate) {
       if (status === 'awaiting_audio') {
@@ -110,6 +123,25 @@ export async function internalCallbackController(request: FastifyRequest, reply:
 
     const { application_id, tenant_db_name } = pii;
     const tenantDb = tenant_db_name ? getTenantDb(tenant_db_name) : db;
+
+    if (body.error || pipeline_status === 'FAILED') {
+      await tenantDb('applications')
+        .where({ id: application_id })
+        .update({
+          status: 'processing_failed',
+          updated_at: tenantDb.fn.now(),
+        });
+
+      request.log.error(
+        { application_id, processing_uuid, error: body.error, pipeline_status },
+        '[Callback] Stage 2 failed; application marked processing_failed'
+      );
+
+      return reply.send({
+        status: 'ok',
+        application_status: 'processing_failed',
+      });
+    }
 
     // 2. Extract metrics (null-safe for SKIP_LLM)
     const overallScoreRaw = final_report_json?.evaluation_summary?.overall_score ?? 0;

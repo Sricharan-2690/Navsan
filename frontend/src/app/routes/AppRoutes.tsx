@@ -1,122 +1,67 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { AppShell } from '@/shared/components/AppShell';
-import { ProtectedRoute } from '@/shared/components/ProtectedRoute';
-import { NotFound } from '@/shared/components/NotFound';
+import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { AppShell } from '@/app/shell/AppShell';
+import { LoadingBlock } from '@/shared/ui/StateBlock';
+import { NotFound } from '@/pages/NotFound';
 
-const JobList = lazy(() =>
-  import('@/modules/jobs/pages/JobList').then((m) => ({ default: m.JobList })),
+const JobsPage = lazy(() => import('@/features/jobs/pages/JobsPage').then((module) => ({ default: module.JobsPage })));
+const CreateJobPage = lazy(() =>
+  import('@/features/jobs/pages/CreateJobPage').then((module) => ({ default: module.CreateJobPage })),
 );
-const CreateJob = lazy(() =>
-  import('@/modules/jobs/pages/CreateJob').then((m) => ({ default: m.CreateJob })),
+const JobDetailPage = lazy(() =>
+  import('@/features/jobs/pages/JobDetailPage').then((module) => ({ default: module.JobDetailPage })),
 );
-const JobApplicantsPage = lazy(() =>
-  import('@/modules/jobs/pages/JobApplicantsPage').then((m) => ({
-    default: m.JobApplicantsPage,
-  })),
+const CandidatesPage = lazy(() =>
+  import('@/features/candidates/pages/CandidatesPage').then((module) => ({ default: module.CandidatesPage })),
 );
-const CandidateList = lazy(() =>
-  import('@/modules/candidates/pages/CandidateList').then((m) => ({
-    default: m.CandidateList,
-  })),
+const CandidateDetailPage = lazy(() =>
+  import('@/features/candidates/pages/CandidateDetailPage').then((module) => ({ default: module.CandidateDetailPage })),
 );
-const CandidateDetail = lazy(() =>
-  import('@/modules/candidates/pages/CandidateDetail').then((m) => ({
-    default: m.CandidateDetail,
-  })),
-);
-const JobCandidateProfilePage = lazy(() =>
-  import('@/modules/candidates/pages/JobCandidateProfilePage').then((m) => ({
-    default: m.JobCandidateProfilePage,
-  })),
-);
-const TalentPool = lazy(() =>
-  import('@/modules/talent-pool/pages/TalentPool').then((m) => ({
-    default: m.TalentPool,
-  })),
-);
-const ExternalApplyPage = lazy(() =>
-  import('@/modules/jobs/pages/ExternalApplyPage').then((m) => ({
-    default: m.ExternalApplyPage,
-  })),
-);
-const ExternalAiInterviewPage = lazy(() =>
-  import('@/modules/jobs/pages/ExternalAiInterviewPage').then((m) => ({
-    default: m.ExternalAiInterviewPage,
-  })),
-);
-const ExternalApplicationStatusPage = lazy(() =>
-  import('@/modules/jobs/pages/ExternalApplicationStatusPage').then((m) => ({
-    default: m.ExternalApplicationStatusPage,
-  })),
+const ApplicationProfilePage = lazy(() =>
+  import('@/features/candidates/pages/ApplicationProfilePage').then((module) => ({ default: module.ApplicationProfilePage })),
 );
 const SettingsAccountPage = lazy(() =>
-  import('@/modules/settings/pages/SettingsAccountPage').then((m) => ({
-    default: m.SettingsAccountPage,
-  })),
+  import('@/pages/SettingsAccountPage').then((module) => ({ default: module.SettingsAccountPage })),
 );
-const LoginPage = lazy(() =>
-  import('@/modules/auth/pages/LoginPage').then((m) => ({
-    default: m.LoginPage,
-  })),
+const ExternalApplyPage = lazy(() =>
+  import('@/features/candidate-portal/pages/ExternalApplyPage').then((module) => ({ default: module.ExternalApplyPage })),
 );
-
-function RouteFallback() {
-  return (
-    <div className="flex min-h-[40vh] items-center justify-center">
-      <p className="text-sm font-medium text-[var(--color-muted)] animate-pulse">
-        Loading…
-      </p>
-    </div>
-  );
-}
+const ExternalInterviewPage = lazy(() =>
+  import('@/features/candidate-portal/pages/ExternalInterviewPage').then((module) => ({ default: module.ExternalInterviewPage })),
+);
+const ApplicationStatusPage = lazy(() =>
+  import('@/features/candidate-portal/pages/ApplicationStatusPage').then((module) => ({ default: module.ApplicationStatusPage })),
+);
+const TenantsAdminPage = lazy(() =>
+  import('@/features/admin/pages/TenantsAdminPage').then((module) => ({ default: module.TenantsAdminPage })),
+);
 
 export function AppRoutes() {
   return (
-    <Suspense fallback={<RouteFallback />}>
+    <Suspense fallback={<LoadingBlock />}>
       <Routes>
-        {/* Public candidate-facing routes — no auth required */}
         <Route path="/apply/:jobId" element={<ExternalApplyPage />} />
-        <Route
-          path="/interview/:token"
-          element={<ExternalAiInterviewPage />}
-        />
-        <Route
-          path="/applications/:id/status"
-          element={<ExternalApplicationStatusPage />}
-        />
+        <Route path="/interview/:token" element={<ExternalInterviewPage />} />
+        <Route path="/stage2/:token" element={<ExternalInterviewPage />} />
+        <Route path="/applications/:id/status" element={<ApplicationStatusPage />} />
         <Route path="/login" element={<LoginPage />} />
 
-        {/* Recruiter routes — gated by ProtectedRoute. Stub login today; real
-            Microsoft Entra External ID OIDC PKCE lands in a follow-up PR. */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
-            <Route path="/" element={<Navigate to="/jobs" replace />} />
-            <Route path="/jobs" element={<JobList />} />
-            <Route path="/jobs/create" element={<CreateJob />} />
-            <Route path="/jobs/:jobId" element={<JobApplicantsPage />} />
-            <Route
-              path="/jobs/:jobId/candidates/:applicationId"
-              element={<JobCandidateProfilePage />}
-            />
-            <Route path="/candidates" element={<CandidateList />} />
-            <Route path="/candidates/:id" element={<CandidateDetail />} />
-            <Route path="/talent-pool" element={<TalentPool />} />
+            <Route path="/" element={<Navigate replace to="/jobs" />} />
+            <Route path="/jobs" element={<JobsPage />} />
+            <Route path="/jobs/create" element={<CreateJobPage />} />
+            <Route path="/jobs/:jobId" element={<JobDetailPage />} />
+            <Route path="/jobs/:jobId/candidates/:applicationId" element={<ApplicationProfilePage />} />
+            <Route path="/candidates" element={<CandidatesPage />} />
+            <Route path="/candidates/:id" element={<CandidateDetailPage />} />
+            <Route path="/platform/tenants" element={<TenantsAdminPage />} />
             <Route path="/settings/account" element={<SettingsAccountPage />} />
-            {/* Politely redirect old settings sub-pages we deleted so any
-                existing internal bookmarks land somewhere useful instead of 404. */}
-            <Route
-              path="/settings/notifications"
-              element={<Navigate to="/settings/account" replace />}
-            />
-            <Route
-              path="/settings/preferences"
-              element={<Navigate to="/settings/account" replace />}
-            />
           </Route>
         </Route>
 
-        {/* Catch-all for mistyped or expired URLs (e.g. stale Stage 2 tokens) */}
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

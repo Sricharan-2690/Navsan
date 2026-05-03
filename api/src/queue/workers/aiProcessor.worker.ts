@@ -18,6 +18,42 @@ const questionGenLog = workerLogger('generate-questions');
 
 screenLog.info('Worker starting');
 
+function listSection(label: string, values: unknown): string | null {
+  if (!Array.isArray(values)) return null;
+  const items = values.map((value) => String(value).trim()).filter(Boolean);
+  return items.length > 0 ? `${label}:\n${items.map((item) => `- ${item}`).join('\n')}` : null;
+}
+
+function groupedListSection(label: string, values: unknown): string | null {
+  if (!values || typeof values !== 'object') return null;
+
+  const groups = Object.entries(values as Record<string, unknown>)
+    .map(([group, raw]) => {
+      if (!Array.isArray(raw)) return null;
+      const items = raw.map((value) => String(value).trim()).filter(Boolean);
+      return items.length > 0 ? `- ${group}: ${items.join(', ')}` : null;
+    })
+    .filter(Boolean);
+
+  return groups.length > 0 ? `${label}:\n${groups.join('\n')}` : null;
+}
+
+function buildScreeningJobDescription(jobDetails: any, fallback: string): string {
+  if (!jobDetails) return fallback || '';
+
+  const sections = [
+    jobDetails.title,
+    jobDetails.description,
+    jobDetails.requirements ? `Requirements:\n${jobDetails.requirements}` : null,
+    listSection('Core skills', jobDetails.core_skills),
+    groupedListSection('Nice to have', jobDetails.nice_to_have),
+    groupedListSection('Red flags / disqualifiers', jobDetails.red_flags),
+    jobDetails.candidate_expectation ? `Candidate expectation:\n${jobDetails.candidate_expectation}` : null,
+  ];
+
+  return sections.filter(Boolean).join('\n\n').trim();
+}
+
 export const aiProcessorWorker = new Worker(
   // Must match the queue name in bullmq.ts (resumeScreenQueue = 'resume-screen').
   'resume-screen',
@@ -38,9 +74,10 @@ export const aiProcessorWorker = new Worker(
 
     // The AI pipeline expects a string job_description. Build it from
     // job_details so it has both description text and required skills.
-    const jobDescription = jobDetails
-      ? `${jobDetails.title || ''}\n\n${jobDetails.description || ''}\n\nRequirements:\n${jobDetails.requirements || ''}`.trim()
-      : (d.job_description ?? d.jobDescription ?? '');
+    const jobDescription = buildScreeningJobDescription(
+      jobDetails,
+      d.job_description ?? d.jobDescription ?? '',
+    );
 
     const matchThreshold = d.match_threshold ?? d.matchThreshold ?? jobDetails?.match_threshold ?? 60;
 

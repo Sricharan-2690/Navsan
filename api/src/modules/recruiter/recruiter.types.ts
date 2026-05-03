@@ -1,6 +1,12 @@
 // Recruiter TypeScript types
 
-export type RecruiterActionType = 'shortlisted' | 'rejected' | 'next_stage' | 'selected';
+export type RecruiterActionType =
+  | 'shortlisted'
+  | 'technical_interview'
+  | 'hr_round'
+  | 'offer'
+  | 'selected'
+  | 'rejected';
 
 export interface RecruiterActionInput {
   action: RecruiterActionType;
@@ -20,7 +26,19 @@ export interface RecruiterAction {
 
 export const ACTION_TO_STATUS: Record<RecruiterActionType, string> = {
   shortlisted: 'shortlisted',
-  rejected: 'rejected',
-  next_stage: 'next_stage',
+  technical_interview: 'technical_interview',
+  hr_round: 'hr_round',
+  offer: 'offer',
   selected: 'selected',
+  rejected: 'rejected',
+};
+
+export const VALID_RECRUITER_ACTIONS = Object.keys(ACTION_TO_STATUS) as RecruiterActionType[];
+
+export const ALLOWED_RECRUITER_TRANSITIONS: Record<string, RecruiterActionType[]> = {
+  review_ready: ['shortlisted', 'rejected'],
+  shortlisted: ['technical_interview', 'rejected'],
+  technical_interview: ['hr_round', 'rejected'],
+  hr_round: ['offer', 'rejected'],
+  offer: ['selected', 'rejected'],
 };
