@@ -1,7 +1,7 @@
-trigger:
-  branches:
-    include:
-      - main
+# Infra deploy is intentionally manual for now.
+# The Bicep template currently owns Container App image values, so automatic
+# runs can overwrite application deployments back to placeholder images.
+trigger: none
 
 parameters:
   - name: environment
