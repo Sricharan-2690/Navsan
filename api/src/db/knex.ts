@@ -9,5 +9,6 @@ export const db = knex({
         user: envConfig.MASTER_DB_USER,
         password: envConfig.MASTER_DB_PASSWORD,
         database: envConfig.MASTER_DB_NAME,
+        ssl: envConfig.MASTER_DB_SSL ? { rejectUnauthorized: false } : undefined,
     },
 });

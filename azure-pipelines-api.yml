@@ -1,0 +1,223 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - azure-pipelines-api.yml
+      - api/**
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  # Required secret variables:
+  # - MASTER_DB_PASSWORD
+  # - INTERNAL_SECRET
+  # - CANDIDATE_SESSION_SECRET
+  # Optional secret variables:
+  # - SENDGRID_API_KEY
+  # - RECAPTCHA_SECRET_KEY
+  - group: talentbridge-api-dev
+  - name: azureServiceConnection
+    value: az-dev-svc
+  - name: resourceGroupName
+    value: rg-talentbridge-dev-cin
+  - name: apiContainerAppName
+    value: api-talentbridge-dev
+  - name: acrName
+    value: tbtalentbridgedevacr01
+  - name: acrLoginServer
+    value: tbtalentbridgedevacr01.azurecr.io
+  - name: apiImageRepository
+    value: talentbridge-api
+  - name: nodeVersion
+    value: 20.x
+  - name: apiUrl
+    value: https://api-talentbridge-dev.thankfulflower-e44b88cf.centralindia.azurecontainerapps.io
+  - name: frontendUrl
+    value: https://black-stone-0e4478300.2.azurestaticapps.net
+  - name: storageAccountName
+    value: tbstoredev01
+  - name: storageContainerName
+    value: talentbridge
+  - name: redisName
+    value: tb-cache-dev-redis-01
+  - name: redisHost
+    value: tb-cache-dev-redis-01.redis.cache.windows.net
+  - name: postgresHost
+    value: tb-db-dev-pg-01.postgres.database.azure.com
+  - name: postgresUser
+    value: tbadmin
+  - name: postgresDatabase
+    value: talentbridge_master
+  - name: aiPipelineUrl
+    value: https://ai-talentbridge-dev.internal.thankfulflower-e44b88cf.centralindia.azurecontainerapps.io
+
+stages:
+  - stage: Build
+    displayName: Build API
+    jobs:
+      - job: Build
+        displayName: Validate TypeScript API
+        steps:
+          - task: NodeTool@0
+            displayName: Use Node $(nodeVersion)
+            inputs:
+              versionSpec: $(nodeVersion)
+
+          - script: npm ci
+            workingDirectory: api
+            displayName: Install API dependencies
+
+          - script: npm run build
+            workingDirectory: api
+            displayName: Build API
+
+  - stage: Deploy
+    displayName: Deploy API Container App
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - job: DeployApi
+        displayName: Build image, push to ACR, update Container App
+        steps:
+          - checkout: self
+
+          - task: AzureCLI@2
+            displayName: Build API image in Azure Container Registry
+            inputs:
+              azureSubscription: $(azureServiceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+
+                az acr show --name "$(acrName)" --resource-group "$(resourceGroupName)" >/dev/null
+
+                IMAGE_TAG="$(Build.SourceVersion)"
+                az acr build \
+                  --registry "$(acrName)" \
+                  --image "$(apiImageRepository):${IMAGE_TAG}" \
+                  --file api/Dockerfile \
+                  api
+
+          - task: AzureCLI@2
+            displayName: Configure API app identity, registry, secrets, and environment
+            inputs:
+              azureSubscription: $(azureServiceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+
+                ACR_ID="$(az acr show --name "$(acrName)" --resource-group "$(resourceGroupName)" --query id -o tsv)"
+                API_PRINCIPAL_ID="$(az containerapp identity assign \
+                  --name "$(apiContainerAppName)" \
+                  --resource-group "$(resourceGroupName)" \
+                  --system-assigned \
+                  --query principalId -o tsv)"
+
+                az role assignment create \
+                  --assignee "${API_PRINCIPAL_ID}" \
+                  --role AcrPull \
+                  --scope "${ACR_ID}" \
+                  --only-show-errors || true
+
+                az containerapp registry set \
+                  --name "$(apiContainerAppName)" \
+                  --resource-group "$(resourceGroupName)" \
+                  --server "$(acrLoginServer)" \
+                  --identity system
+
+                REDIS_PASSWORD="$(az redis list-keys \
+                  --name "$(redisName)" \
+                  --resource-group "$(resourceGroupName)" \
+                  --query primaryKey -o tsv)"
+
+                STORAGE_KEY="$(az storage account keys list \
+                  --account-name "$(storageAccountName)" \
+                  --resource-group "$(resourceGroupName)" \
+                  --query '[0].value' -o tsv)"
+
+                SENDGRID_API_KEY_VALUE="$(SENDGRID_API_KEY)"
+                RECAPTCHA_SECRET_KEY_VALUE="$(RECAPTCHA_SECRET_KEY)"
+
+                secrets=(
+                  "master-db-password=$(MASTER_DB_PASSWORD)"
+                  "redis-password=${REDIS_PASSWORD}"
+                  "storage-key=${STORAGE_KEY}"
+                  "internal-secret=$(INTERNAL_SECRET)"
+                  "candidate-session=$(CANDIDATE_SESSION_SECRET)"
+                )
+
+                if [ -n "${SENDGRID_API_KEY_VALUE}" ] && [ "${SENDGRID_API_KEY_VALUE}" != "\$(SENDGRID_API_KEY)" ]; then
+                  secrets+=("sendgrid-key=${SENDGRID_API_KEY_VALUE}")
+                fi
+
+                if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ] && [ "${RECAPTCHA_SECRET_KEY_VALUE}" != "\$(RECAPTCHA_SECRET_KEY)" ]; then
+                  secrets+=("recaptcha-secret=${RECAPTCHA_SECRET_KEY_VALUE}")
+                fi
+
+                az containerapp secret set \
+                  --name "$(apiContainerAppName)" \
+                  --resource-group "$(resourceGroupName)" \
+                  --secrets "${secrets[@]}"
+
+                IMAGE_TAG="$(Build.SourceVersion)"
+                env_vars=(
+                  NODE_ENV=development
+                  PORT=3000
+                  API_VERSION=v1
+                  LOG_LEVEL=info
+                  BASE_URL="$(apiUrl)"
+                  FRONTEND_URL="$(frontendUrl)"
+                  MASTER_DB_HOST="$(postgresHost)"
+                  MASTER_DB_PORT=5432
+                  MASTER_DB_NAME="$(postgresDatabase)"
+                  MASTER_DB_USER="$(postgresUser)"
+                  MASTER_DB_PASSWORD=secretref:master-db-password
+                  MASTER_DB_SSL=true
+                  REDIS_HOST="$(redisHost)"
+                  REDIS_PORT=6380
+                  REDIS_PASSWORD=secretref:redis-password
+                  REDIS_TLS=true
+                  AZURE_STORAGE_ACCOUNT="$(storageAccountName)"
+                  AZURE_STORAGE_KEY=secretref:storage-key
+                  AZURE_STORAGE_CONTAINER="$(storageContainerName)"
+                  INTERNAL_SECRET=secretref:internal-secret
+                  CANDIDATE_SESSION_SECRET=secretref:candidate-session
+                  AI_PIPELINE_URL="$(aiPipelineUrl)"
+                )
+
+                if [ -n "${SENDGRID_API_KEY_VALUE}" ] && [ "${SENDGRID_API_KEY_VALUE}" != "\$(SENDGRID_API_KEY)" ]; then
+                  env_vars+=(SENDGRID_API_KEY=secretref:sendgrid-key)
+                fi
+
+                if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ] && [ "${RECAPTCHA_SECRET_KEY_VALUE}" != "\$(RECAPTCHA_SECRET_KEY)" ]; then
+                  env_vars+=(RECAPTCHA_SECRET_KEY=secretref:recaptcha-secret)
+                fi
+
+                az containerapp ingress enable \
+                  --name "$(apiContainerAppName)" \
+                  --resource-group "$(resourceGroupName)" \
+                  --type external \
+                  --target-port 3000 \
+                  --transport auto
+
+                az containerapp update \
+                  --name "$(apiContainerAppName)" \
+                  --resource-group "$(resourceGroupName)" \
+                  --image "$(acrLoginServer)/$(apiImageRepository):${IMAGE_TAG}" \
+                  --set-env-vars "${env_vars[@]}"
+
+          - task: AzureCLI@2
+            displayName: Smoke test API health endpoint
+            inputs:
+              azureSubscription: $(azureServiceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                sleep 15
+                curl --fail --show-error --silent "$(apiUrl)/v1/healthz"

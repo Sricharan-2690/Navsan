@@ -40,6 +40,16 @@ module acaEnv './modules/containerAppsEnv.bicep' = {
   }
 }
 
+module acr './modules/containerRegistry.bicep' = {
+  name: 'acr'
+  params: {
+    name: toLower('tbtalentbridge${env}acr01')
+    location: location
+    env: env
+    tags: tags
+  }
+}
+
 module api './modules/containerApp.bicep' = {
   name: 'api'
   params: {

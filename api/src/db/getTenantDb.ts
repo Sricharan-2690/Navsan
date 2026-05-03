@@ -40,6 +40,7 @@ export function getTenantDb(dbName: string): Knex {
             user: envConfig.MASTER_DB_USER,
             password: envConfig.MASTER_DB_PASSWORD,
             database: dbName,
+            ssl: envConfig.MASTER_DB_SSL ? { rejectUnauthorized: false } : undefined,
           },
           pool: {
             min: 1,

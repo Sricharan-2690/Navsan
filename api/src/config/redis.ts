@@ -1,14 +1,12 @@
 import { Redis } from 'ioredis';
-import { envConfig } from './env.js';
+import { redisConnection } from './redisConnection.js';
 
 /**
  * Shared Redis client for state storage (OTP, PII Masking, Caching).
  * Uses lazyConnect so the server boots even if Redis is unavailable.
  */
 export const redisClient = new Redis({
-  host: envConfig.REDIS_HOST,
-  port: envConfig.REDIS_PORT,
-  maxRetriesPerRequest: null, // BullMQ recommendation
+  ...redisConnection,
   lazyConnect: true,          // Don't connect until first command
   retryStrategy(times) {
     if (times > 3) {

@@ -23,9 +23,12 @@ export const envConfig = {
   MASTER_DB_NAME: process.env.MASTER_DB_NAME || 'talentbridge_master',
   MASTER_DB_USER: requireEnv('MASTER_DB_USER'),
   MASTER_DB_PASSWORD: requireEnv('MASTER_DB_PASSWORD'),
+  MASTER_DB_SSL: process.env.MASTER_DB_SSL === 'true',
 
   REDIS_HOST: process.env.REDIS_HOST || 'localhost',
   REDIS_PORT: Number(process.env.REDIS_PORT) || 6379,
+  REDIS_PASSWORD: process.env.REDIS_PASSWORD || '',
+  REDIS_TLS: process.env.REDIS_TLS === 'true',
 
   AI_PIPELINE_URL: process.env.AI_PIPELINE_URL || 'http://localhost:8000',
 

@@ -1,13 +1,7 @@
-import { Queue, ConnectionOptions } from 'bullmq';
-import { envConfig } from '../config/env.js';
+import { Queue } from 'bullmq';
+import { bullMqConnection } from '../config/redisConnection.js';
 
-const connection: ConnectionOptions = {
-  host: envConfig.REDIS_HOST,
-  port: envConfig.REDIS_PORT,
-  enableOfflineQueue: false, // Don't buffer commands when Redis is down — fail fast
-  maxRetriesPerRequest: null, // Required by BullMQ
-  lazyConnect: false,
-};
+const connection = bullMqConnection;
 
 // Default job options — 3 retries with exponential backoff, auto-cleanup
 const defaultJobOptions = {
@@ -22,4 +16,3 @@ export const fullAnalysisQueue  = new Queue('full-analysis',  { connection, defa
 export const sendEmailQueue     = new Queue('send-email',     { connection, defaultJobOptions });
 export const schedulerQueue     = new Queue('scheduler',      { connection });
 export const generateQuestionsQueue = new Queue('generate-questions', { connection, defaultJobOptions });
-

@@ -2,15 +2,11 @@ import { Worker } from 'bullmq';
 import axios from 'axios';
 import { randomUUID } from 'node:crypto';
 import { envConfig } from '../../config/env.js';
+import { bullMqConnection } from '../../config/redisConnection.js';
 import { workerLogger } from '../../utils/logger.js';
 import { generateReadSasForUrl } from '../../utils/blobStorage.js';
 
-const connection = {
-  host: envConfig.REDIS_HOST,
-  port: envConfig.REDIS_PORT,
-  enableOfflineQueue: false, // Fail fast if Redis is down
-  maxRetriesPerRequest: null,
-};
+const connection = bullMqConnection;
 
 const screenLog = workerLogger('resume-screen');
 const analysisLog = workerLogger('full-analysis');

@@ -1,16 +1,11 @@
 import { Worker } from 'bullmq';
-import { envConfig } from '../config/env.js';
 import { db } from '../db/knex.js';
 import { getTenantDb } from '../db/getTenantDb.js';
 import { schedulerQueue, sendEmailQueue } from './bullmq.js';
 import { workerLogger } from '../utils/logger.js';
+import { bullMqConnection } from '../config/redisConnection.js';
 
-const connection = {
-  host: envConfig.REDIS_HOST,
-  port: envConfig.REDIS_PORT,
-  enableOfflineQueue: false,
-  maxRetriesPerRequest: null,
-};
+const connection = bullMqConnection;
 
 const schedulerLog = workerLogger('scheduler');
 

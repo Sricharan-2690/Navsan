@@ -1,14 +1,9 @@
 import { Worker } from 'bullmq';
-import { envConfig } from '../../config/env.js';
+import { bullMqConnection } from '../../config/redisConnection.js';
 import { sendEmail, EmailPayload } from '../../utils/sendEmail.js';
 import { workerLogger } from '../../utils/logger.js';
 
-const connection = {
-  host: envConfig.REDIS_HOST,
-  port: envConfig.REDIS_PORT,
-  enableOfflineQueue: false,
-  maxRetriesPerRequest: null,
-};
+const connection = bullMqConnection;
 
 const notifyLog = workerLogger('notification');
 notifyLog.info('Worker starting');
