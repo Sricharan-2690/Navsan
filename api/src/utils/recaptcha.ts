@@ -7,6 +7,12 @@ import { envConfig } from '../config/env.js';
  */
 export async function verifyRecaptcha(token: string): Promise<boolean> {
   const secretKey = envConfig.RECAPTCHA_SECRET_KEY;
+  const normalizedToken = token.trim();
+
+  if (envConfig.ALLOW_DEV_AUTH && normalizedToken === 'test_token') {
+    console.warn('[reCAPTCHA] Dev test token accepted because ALLOW_DEV_AUTH is enabled.');
+    return true;
+  }
 
   if (!secretKey) {
     if (envConfig.NODE_ENV === 'production') {
@@ -19,7 +25,7 @@ export async function verifyRecaptcha(token: string): Promise<boolean> {
 
   try {
     const response = await axios.post(
-      `https://www.google.com/recaptcha/api/siteverify?secret=${secretKey}&response=${token}`
+      `https://www.google.com/recaptcha/api/siteverify?secret=${secretKey}&response=${normalizedToken}`
     );
 
     const { success, score } = response.data;
