@@ -50,6 +50,18 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       risk_score: body._diagnostics?.risk_score ?? null,
       matched_skills: body._diagnostics?.matched_skills ?? [],
       missing_skills: body._diagnostics?.missing_skills ?? [],
+      resume_skills: body._diagnostics?.resume_skills ?? [],
+      transcript_skills: body._diagnostics?.transcript_skills ?? [],
+      jd_skills: body._diagnostics?.jd_skills ?? [],
+      preferred_skills: body._diagnostics?.preferred_skills ?? [],
+      factor_scores: body._diagnostics?.factor_scores ?? null,
+      factor_availability: body._diagnostics?.factor_availability ?? null,
+      factor_details: body._diagnostics?.factor_details ?? null,
+      confidence: body._diagnostics?.confidence ?? null,
+      factors_available: body._diagnostics?.factors_available ?? null,
+      factors_expected: body._diagnostics?.factors_expected ?? null,
+      resume_quality: body._diagnostics?.resume_quality ?? null,
+      jd_quality: body._diagnostics?.jd_quality ?? null,
       processing_time_ms: body._diagnostics?.processing_time_ms ?? null,
     };
 
