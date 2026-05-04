@@ -10,6 +10,8 @@ WORKDIR /app
 COPY --from=build /app/package.json /app/package-lock.json* ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/src/db/master/schema.sql ./dist/db/master/schema.sql
+COPY --from=build /app/src/db/tenant/schema.sql ./dist/db/tenant/schema.sql
 RUN adduser --disabled-password --no-create-home appuser
 USER appuser
 EXPOSE 3000
