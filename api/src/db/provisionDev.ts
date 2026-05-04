@@ -80,7 +80,6 @@ async function applySchema(database: DbName, schemaFile: string) {
 
   await withClient(database, async (client) => {
     console.log(`[db] applying schema to ${database}`);
-    await client.query('CREATE EXTENSION IF NOT EXISTS pgcrypto');
     await client.query(schemaSql);
   });
 }
