@@ -7,7 +7,7 @@
 # 
 # Stage 1: Builder - Install dependencies and download models
 # 
-FROM python:3.11-slim as builder
+FROM python:3.11-slim-bookworm as builder
 
 # Set working directory
 WORKDIR /app
@@ -23,7 +23,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # 
 # Stage 2: Runtime - Minimal production image
 # 
-FROM python:3.11-slim
+FROM python:3.11-slim-bookworm
 
 # Set working directory
 WORKDIR /app
@@ -34,6 +34,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     ffmpeg \
+    libopus0 \
+    libvpx7 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy Python packages from builder

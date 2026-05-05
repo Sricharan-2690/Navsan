@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import wave
 from pathlib import Path
 from typing import List, Optional
 from urllib.parse import urlparse
@@ -98,6 +99,15 @@ async def transcribe_audio(
     wav_path: Optional[Path] = None
     try:
         wav_path = await asyncio.to_thread(_transcode_to_wav, src_path)
+        wav_info = await asyncio.to_thread(_inspect_wav, wav_path)
+        logger.info(
+            "transcribe_audio: transcoded wav (%d KB, %.2fs, %d Hz, %d channel%s)",
+            wav_info["size_kb"],
+            wav_info["duration_seconds"],
+            wav_info["sample_rate"],
+            wav_info["channels"],
+            "" if wav_info["channels"] == 1 else "s",
+        )
         transcript = await asyncio.to_thread(
             _recognize_continuous,
             audio_path=wav_path,
@@ -189,6 +199,43 @@ def _transcode_to_wav(src_path: Path) -> Path:
         raise TranscriptionError(f"ffmpeg transcoding failed: {stderr}")
 
     return dest
+
+
+def _inspect_wav(wav_path: Path) -> dict:
+    """
+    Verify ffmpeg produced a readable WAV with audio frames.
+
+    Some stripped-down ffmpeg builds can exit successfully for WebM/Opus input
+    while leaving behind an empty or header-only WAV. Catch that here so Stage 2
+    fails with a transcription-runtime error instead of a misleading chars=0.
+    """
+    size_bytes = wav_path.stat().st_size
+    if size_bytes <= 44:
+        raise TranscriptionError(
+            f"ffmpeg produced an empty WAV ({size_bytes} bytes); "
+            "check WebM/Opus codec support in the runtime image"
+        )
+
+    try:
+        with wave.open(str(wav_path), "rb") as wav:
+            frame_count = wav.getnframes()
+            sample_rate = wav.getframerate()
+            channels = wav.getnchannels()
+    except wave.Error as e:
+        raise TranscriptionError(f"ffmpeg produced an unreadable WAV: {e}") from e
+
+    if frame_count <= 0 or sample_rate <= 0:
+        raise TranscriptionError(
+            "ffmpeg produced a WAV with no audio frames; "
+            "check WebM/Opus codec support in the runtime image"
+        )
+
+    return {
+        "size_kb": size_bytes // 1024,
+        "duration_seconds": frame_count / sample_rate,
+        "sample_rate": sample_rate,
+        "channels": channels,
+    }
 
 
 def _recognize_continuous(

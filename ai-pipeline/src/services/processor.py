@@ -107,6 +107,10 @@ async def process_analysis(payload: Dict[str, Any]) -> Dict[str, Any]:
         # may have built one from inline Q&A pairs (older bridge flow).
         if transcript_text:
             adapted_input["transcript_text"] = transcript_text
+        elif audio_blob_url and not adapted_input.get("transcript_text"):
+            raise ValueError(
+                "Stage 2 audio transcription completed but returned no text"
+            )
         elif not adapted_input.get("transcript_text"):
             # Neither audio nor inline transcript — bail cleanly instead of
             # crashing inside the orchestrator's load_payload (B1).
