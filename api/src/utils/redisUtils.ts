@@ -1,5 +1,6 @@
 import { redisClient } from '../config/redis.js';
 import { randomBytes } from 'crypto';
+import { safeJsonParse } from './json.js';
 
 /**
  * OTP Utilities
@@ -93,7 +94,7 @@ export async function saveMaskedId(processingUuid: string, piiData: any): Promis
  */
 export async function getMaskedId(processingUuid: string): Promise<any | null> {
   const data = await redisClient.get(`mask:${processingUuid}`);
-  return data ? JSON.parse(data) : null;
+  return safeJsonParse(data, null);
 }
 
 /**

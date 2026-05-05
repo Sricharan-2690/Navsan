@@ -1,16 +1,6 @@
 import { Knex } from 'knex';
 import { Application, ApplicationInput } from './applications.types.js';
-
-function parseJsonValue(value: unknown): unknown {
-  if (value == null) return null;
-  if (typeof value !== 'string') return value;
-
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-}
+import { safeJsonParse } from '../../utils/json.js';
 
 export async function submitApplicationService(
   db: Knex, 
@@ -18,7 +8,7 @@ export async function submitApplicationService(
   jobId: string, 
   resumeBlobUrl: string | null, 
   status: string = 'submitted',
-  applicationData: Partial<import('./applications.types.js').ApplicationFormData> = {}
+  applicationData: any = {}
 ): Promise<Application> {
   const payload = { ...applicationData } as Record<string, unknown>;
 
@@ -87,19 +77,20 @@ export async function getApplicationService(db: Knex, id: string): Promise<any> 
   // Stage 1 only writes applications.stage1_score (per LLD Section 5.1).
   // Anything richer (description text, parsed sections) lives in ai_reports
   // once Stage 2 runs.
+  const formData = safeJsonParse<any>((application as any).form_data, {});
   const stage1Output = application.stage1_score !== null && application.stage1_score !== undefined
     ? {
         stage: 1,
         screening_result: { score: application.stage1_score },
-        diagnostics: parseJsonValue((application as any).stage1_diagnostics),
+        diagnostics: safeJsonParse((application as any).stage1_diagnostics, null),
         sensitive_data: {
           location: {
-            city: candidate?.current_city || null,
-            country: candidate?.current_city ? 'IN' : null,
+            city: formData?.current_city || null,
+            country: formData?.current_city ? 'IN' : null,
           },
           links: {
-            linkedin: candidate?.linkedin_url || null,
-            portfolio: candidate?.portfolio_url || null,
+            linkedin: formData?.linkedin_url || null,
+            portfolio: formData?.portfolio_url || null,
           },
         },
       }
@@ -117,9 +108,9 @@ export async function getApplicationService(db: Knex, id: string): Promise<any> 
 
   const applicationOut = {
     ...application,
-    skills: parseJsonValue((application as any).skills),
-    stage1_diagnostics: parseJsonValue((application as any).stage1_diagnostics),
-    stage2_interview_context: parseJsonValue((application as any).stage2_interview_context),
+    skills: safeJsonParse((application as any).skills, []),
+    stage1_diagnostics: safeJsonParse((application as any).stage1_diagnostics, null),
+    stage2_interview_context: safeJsonParse((application as any).stage2_interview_context, null),
   };
 
   let questions_and_transcript = null;
@@ -150,16 +141,24 @@ export async function submitAudioService(
   formResponses: any,
   stage2InterviewContext?: Record<string, unknown> | null
 ): Promise<void> {
+  // Fetch existing application to preserve form_data (Stage 1 info like city, linkedin)
+  const existingApp = await db('applications').where({ id }).first();
+  const existingFormData = safeJsonParse<Record<string, unknown>>(existingApp?.form_data, {});
+
   const update: Record<string, unknown> = {
     audio_blob_url: audioBlobUrl,
-    form_data: formResponses,
+    // Merge: Stage 2 responses go under their own key, preserving Stage 1 data
+    form_data: JSON.stringify({
+      ...existingFormData,
+      stage2_responses: formResponses,
+    }),
     stage: 2,
     status: 'processing',
     updated_at: db.fn.now(),
   };
 
   if (stage2InterviewContext !== undefined) {
-    update.stage2_interview_context = stage2InterviewContext;
+    update.stage2_interview_context = JSON.stringify(stage2InterviewContext);
   }
 
   await db('applications').where({ id }).update(update);

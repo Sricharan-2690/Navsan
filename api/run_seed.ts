@@ -8,10 +8,10 @@ async function main() {
 
     console.log('Adding closing_date column if it does not exist...');
     try {
-        await db.raw('ALTER TABLE jobs ADD COLUMN IF NOT EXISTS closing_date TIMESTAMP WITH TIME ZONE;');
-        console.log('Column added or already exists.');
+      await db.raw('ALTER TABLE jobs ADD COLUMN IF NOT EXISTS closing_date TIMESTAMP WITH TIME ZONE;');
+      console.log('Column added or already exists.');
     } catch (err: any) {
-        console.log('Error adding column (might exist):', err.message);
+      console.log('Error adding column (might exist):', err.message);
     }
 
     console.log('Running seed.sql...');

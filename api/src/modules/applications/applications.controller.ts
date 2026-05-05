@@ -1,7 +1,8 @@
+import { safeJsonParse } from '../../utils/json.js';
 import { FastifyRequest, FastifyReply } from 'fastify';
-import { 
-  submitApplicationService, listApplicationsService, 
-  getApplicationService, submitAudioService 
+import {
+  submitApplicationService, listApplicationsService,
+  getApplicationService, submitAudioService
 } from './applications.service.js';
 import { formatJobResponse } from '../jobs/jobs.service.js';
 import { uploadBlob } from '../../utils/blobStorage.js';
@@ -89,7 +90,7 @@ export async function submitApplicationController(request: FastifyRequest, reply
       if (part.fieldname === 'recaptcha_token') recaptcha_token = part.value as string;
       if (part.fieldname === 'form_data') {
         try {
-          parsedFormData = JSON.parse(part.value as string);
+          parsedFormData = safeJsonParse(part.value as string, {});
         } catch (e) {
           request.log.error('Failed to parse form_data JSON');
         }
@@ -125,9 +126,9 @@ export async function submitApplicationController(request: FastifyRequest, reply
     const missingSkills: string[] = [];
 
     for (const requiredSkill of coreSkills) {
-      const found = candidateSkills.find((s: any) => 
-        s.skill_name?.toLowerCase() === requiredSkill.toLowerCase() && 
-        s.proficiency_level && 
+      const found = candidateSkills.find((s: any) =>
+        s.skill_name?.toLowerCase() === requiredSkill.toLowerCase() &&
+        s.proficiency_level &&
         s.proficiency_level.trim() !== ''
       );
       if (!found) {
@@ -136,7 +137,7 @@ export async function submitApplicationController(request: FastifyRequest, reply
     }
 
     if (missingSkills.length > 0) {
-      return reply.status(400).send({ 
+      return reply.status(400).send({
         error: 'Skill Self-Assessment is mandatory for all required skills',
         missing_skills: missingSkills,
         message: `Please provide proficiency levels for: ${missingSkills.join(', ')}`
@@ -158,7 +159,7 @@ export async function submitApplicationController(request: FastifyRequest, reply
   if (!isHuman) {
     return reply.status(400).send({ error: 'Security verification failed (reCAPTCHA)' });
   }
-  
+
   // 2. Upload Resume to structured path
   const filename = `${Date.now()}_resume.pdf`;
   const path = `${request.tenant?.id}/${job_id}/resume/${filename}`;
@@ -166,39 +167,41 @@ export async function submitApplicationController(request: FastifyRequest, reply
 
   // Divide parsedFormData into candidate vs application
   const candidateParams = {
-    name, email, phone, consent_flag: true,
-    preferred_name: parsedFormData.preferred_name,
-    current_city: parsedFormData.current_city,
-    relocation_status: parsedFormData.relocation_status,
-    linkedin_url: parsedFormData.linkedin_url,
-    portfolio_url: parsedFormData.portfolio_url,
-    gender_identity: parsedFormData.gender_identity,
-    disability_status: parsedFormData.disability_status,
-    veteran_status: parsedFormData.veteran_status,
-    future_opportunities_consent: parsedFormData.future_opportunities_consent ?? false
+    name, email, phone, consent_flag: true
   };
 
-  const applicationParams = {
-    years_of_experience: parsedFormData.years_of_experience,
-    current_role: parsedFormData.current_role,
-    highest_qualification: parsedFormData.highest_qualification,
-    notice_period: parsedFormData.notice_period,
-    earliest_start_date: parsedFormData.earliest_start_date,
-    expected_ctc: parsedFormData.expected_ctc,
-    current_ctc: parsedFormData.current_ctc,
-    work_auth_status: parsedFormData.work_auth_status,
-    visa_sponsorship_needed: parsedFormData.visa_sponsorship_needed,
-    has_relative: parsedFormData.has_relative,
-    relative_details: parsedFormData.relative_details,
-    has_non_compete: parsedFormData.has_non_compete,
-    non_compete_details: parsedFormData.non_compete_details,
-    other_conflict: parsedFormData.other_conflict,
-    other_conflict_details: parsedFormData.other_conflict_details,
-    data_processing_consent: parsedFormData.data_processing_consent ?? false,
-    accuracy_declaration: parsedFormData.accuracy_declaration ?? false,
-    privacy_notice_seen: parsedFormData.privacy_notice_seen ?? false,
-    privacy_notice_seen_at: parsedFormData.privacy_notice_seen_at,
-    skills: parsedFormData.skills
+  const applicationParams: any = {
+    form_data: {
+      preferred_name: parsedFormData.preferred_name,
+      current_city: parsedFormData.current_city,
+      relocation_status: parsedFormData.relocation_status,
+      linkedin_url: parsedFormData.linkedin_url,
+      portfolio_url: parsedFormData.portfolio_url,
+      gender_identity: parsedFormData.gender_identity,
+      disability_status: parsedFormData.disability_status,
+      veteran_status: parsedFormData.veteran_status,
+      future_opportunities_consent: parsedFormData.future_opportunities_consent ?? false,
+      years_of_experience: parsedFormData.years_of_experience,
+      current_role: parsedFormData.current_role,
+      highest_qualification: parsedFormData.highest_qualification,
+      notice_period: parsedFormData.notice_period,
+      earliest_start_date: parsedFormData.earliest_start_date,
+      expected_ctc: parsedFormData.expected_ctc,
+      current_ctc: parsedFormData.current_ctc,
+      work_auth_status: parsedFormData.work_auth_status,
+      visa_sponsorship_needed: parsedFormData.visa_sponsorship_needed,
+      has_relative: parsedFormData.has_relative,
+      relative_details: parsedFormData.relative_details,
+      has_non_compete: parsedFormData.has_non_compete,
+      non_compete_details: parsedFormData.non_compete_details,
+      other_conflict: parsedFormData.other_conflict,
+      other_conflict_details: parsedFormData.other_conflict_details,
+      data_processing_consent: parsedFormData.data_processing_consent ?? false,
+      accuracy_declaration: parsedFormData.accuracy_declaration ?? false,
+      privacy_notice_seen: parsedFormData.privacy_notice_seen ?? false,
+      privacy_notice_seen_at: parsedFormData.privacy_notice_seen_at,
+      skills: parsedFormData.skills
+    }
   };
 
   // 2. Create Candidate
@@ -269,9 +272,9 @@ export async function verifyStage2TokenController(request: FastifyRequest<{ Para
 
   // Generate Session JWT
   const session_token = jwt.sign(
-    { 
-      application_id: applicationData.application.id, 
-      stage2_token: request.params.token 
+    {
+      application_id: applicationData.application.id,
+      stage2_token: request.params.token
     },
     envConfig.CANDIDATE_SESSION_SECRET,
     { expiresIn: '1h' }
@@ -303,7 +306,7 @@ export async function getApplicationController(
 
   const appDetail = await getApplicationService(db, request.params.id);
   if (!appDetail) return reply.status(404).send({ error: 'Application not found' });
-  
+
   return reply.send(appDetail);
 }
 
@@ -341,7 +344,7 @@ export async function submitAudioController(
       audioMime = part.mimetype;
     } else if (part.type === 'field' && part.fieldname === 'form_responses') {
       try {
-        formResponses = JSON.parse(part.value as string);
+        formResponses = safeJsonParse(part.value as string, {});
       } catch(e) {}
     }
   }
@@ -526,7 +529,7 @@ export async function getApplicationStatusController(
 
   const appDetail = await db('applications').where({ id: request.params.id }).first();
   if (!appDetail) return reply.status(404).send({ error: 'Application not found' });
-  
+
   return reply.send({
     status: appDetail.status,
     stage: appDetail.stage,
@@ -547,16 +550,19 @@ export async function updateApplicationController(
   const appDetail = await db('applications').where({ id: applicationId }).first();
   if (!appDetail) return reply.status(404).send({ error: 'Application not found' });
 
-  // 1. Update Application table
+  // 1. Update Application table (sanitize fields)
   if (body.application) {
-    const appUpdate = { ...body.application };
-    delete appUpdate.id;
-    delete appUpdate.candidate_id;
-    delete appUpdate.job_id;
+    const rawApp = body.application;
+    const appUpdate: any = {};
+    const validAppCols = ['status', 'resume_blob_url', 'audio_blob_url', 'form_data', 'stage2_interview_context', 'stage', 'stage1_score', 'stage1_diagnostics', 'is_active'];
 
-    for (const key of Object.keys(appUpdate)) {
-      if (typeof appUpdate[key] === 'object' && appUpdate[key] !== null) {
-        appUpdate[key] = JSON.stringify(appUpdate[key]);
+    for (const col of validAppCols) {
+      if (rawApp[col] !== undefined) {
+        let value = rawApp[col];
+        if (typeof value === 'object' && value !== null) {
+          value = JSON.stringify(value);
+        }
+        appUpdate[col] = value;
       }
     }
 
@@ -565,19 +571,33 @@ export async function updateApplicationController(
     }
   }
 
-  // 2. Update Candidate table
+  // 2. Update Candidate table (sanitize fields)
   if (body.candidate && appDetail.candidate_id) {
-    const candUpdate = { ...body.candidate };
-    delete candUpdate.id;
+    const rawCand = body.candidate;
+    const candUpdate: any = {};
+    const validCandidateCols = ['name', 'email', 'phone', 'consent_flag', 'consent_notice_version', 'is_flagged'];
 
-    for (const key of Object.keys(candUpdate)) {
-      if (typeof candUpdate[key] === 'object' && candUpdate[key] !== null) {
-        candUpdate[key] = JSON.stringify(candUpdate[key]);
-      }
+    for (const col of validCandidateCols) {
+      if (rawCand[col] !== undefined) candUpdate[col] = rawCand[col];
     }
 
     if (Object.keys(candUpdate).length > 0) {
-      await db('candidates').where({ id: appDetail.candidate_id }).update(candUpdate);
+      await db('candidates').where({ id: appDetail.candidate_id }).update({ ...candUpdate, updated_at: db.fn.now() });
+    }
+
+    // If any "extra" fields were in body.candidate, they should really be in form_data.
+    // We handle the most common ones here if they leak in.
+    const piiFields: any = {};
+    if (rawCand.current_city !== undefined) piiFields.current_city = rawCand.current_city;
+    if (rawCand.linkedin_url !== undefined) piiFields.linkedin_url = rawCand.linkedin_url;
+    if (rawCand.portfolio_url !== undefined) piiFields.portfolio_url = rawCand.portfolio_url;
+
+    if (Object.keys(piiFields).length > 0) {
+      const existingFormData = safeJsonParse<any>(appDetail.form_data, {});
+      await db('applications').where({ id: applicationId }).update({
+        form_data: JSON.stringify({ ...existingFormData, ...piiFields }),
+        updated_at: db.fn.now()
+      });
     }
   }
 
@@ -593,14 +613,21 @@ export async function updateApplicationController(
     }
     if (body.stage1_output.sensitive_data && appDetail.candidate_id) {
       const sens = body.stage1_output.sensitive_data;
-      const candUpdate: any = {};
+      const piiUpdate: any = {};
 
-      if (sens.location?.city !== undefined) candUpdate.current_city = sens.location.city;
-      if (sens.links?.linkedin !== undefined) candUpdate.linkedin_url = sens.links.linkedin;
-      if (sens.links?.portfolio !== undefined) candUpdate.portfolio_url = sens.links.portfolio;
+      if (sens.location?.city !== undefined) piiUpdate.current_city = sens.location.city;
+      if (sens.links?.linkedin !== undefined) piiUpdate.linkedin_url = sens.links.linkedin;
+      if (sens.links?.portfolio !== undefined) piiUpdate.portfolio_url = sens.links.portfolio;
 
-      if (Object.keys(candUpdate).length > 0) {
-        await db('candidates').where({ id: appDetail.candidate_id }).update(candUpdate);
+      if (Object.keys(piiUpdate).length > 0) {
+        // According to LLD, these should be placed into application's form_data instead of candidate columns
+        const existingApp = await db('applications').where({ id: applicationId }).first();
+        const existingFormData = safeJsonParse<any>(existingApp.form_data, {});
+
+        await db('applications').where({ id: applicationId }).update({
+          form_data: JSON.stringify({ ...existingFormData, ...piiUpdate }),
+          updated_at: db.fn.now()
+        });
       }
     }
   }
@@ -608,10 +635,10 @@ export async function updateApplicationController(
   // 4. Update questions_and_transcript
   if (body.questions_and_transcript) {
     // Determine if the transcript is wrapped in another transcript object or direct
-    const transcriptData = body.questions_and_transcript.transcript?.questions 
-      ? body.questions_and_transcript.transcript 
+    const transcriptData = body.questions_and_transcript.transcript?.questions
+      ? body.questions_and_transcript.transcript
       : body.questions_and_transcript;
-    
+
     await db('applications').where({ id: applicationId }).update({
       stage2_interview_context: JSON.stringify({ transcript: transcriptData }),
       updated_at: db.fn.now()
@@ -624,7 +651,7 @@ export async function updateApplicationController(
       const reportUpdate = { ...body.stage2_output.ai_reports };
       delete reportUpdate.id;
       delete reportUpdate.application_id;
-      
+
       for (const key of Object.keys(reportUpdate)) {
         if (typeof reportUpdate[key] === 'object' && reportUpdate[key] !== null) {
           reportUpdate[key] = JSON.stringify(reportUpdate[key]);
@@ -652,19 +679,27 @@ export async function updateApplicationController(
     }
   }
 
-  // Fallback for flat structure
+  // Fallback for flat structure (sanitize fields)
   if (!body.application && !body.candidate && !body.stage1_output && !body.questions_and_transcript && !body.stage2_output) {
-    const updateData = { ...body };
-    if (Object.keys(updateData).length > 0) {
-      for (const key of Object.keys(updateData)) {
-        if (typeof updateData[key] === 'object' && updateData[key] !== null) {
-          updateData[key] = JSON.stringify(updateData[key]);
+    const rawData = body;
+    const appUpdate: any = {};
+    const validAppCols = ['status', 'resume_blob_url', 'audio_blob_url', 'form_data', 'stage2_interview_context', 'stage', 'stage1_score', 'stage1_diagnostics', 'is_active'];
+
+    for (const col of validAppCols) {
+      if (rawData[col] !== undefined) {
+        let value = rawData[col];
+        if (typeof value === 'object' && value !== null) {
+          value = JSON.stringify(value);
         }
+        appUpdate[col] = value;
       }
+    }
+
+    if (Object.keys(appUpdate).length > 0) {
       try {
-        await db('applications').where({ id: applicationId }).update({ ...updateData, updated_at: db.fn.now() });
+        await db('applications').where({ id: applicationId }).update({ ...appUpdate, updated_at: db.fn.now() });
       } catch(e) {
-        request.log.error(e, 'Failed flat update');
+        request.log.error(e, 'Failed sanitized flat update');
       }
     }
   }

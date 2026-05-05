@@ -7,6 +7,7 @@ import {
   JobMetadata,
   JobUpdateInput,
 } from './jobs.types.js';
+import { safeJsonParse } from '../../utils/json.js';
 
 const recruiterPipelineStatuses = [
   'shortlisted',
@@ -196,24 +197,16 @@ export async function getJobCandidatesService(db: Knex, jobId: string): Promise<
     let score_breakdown: Record<string, any> | null = null;
 
     if (row.combined_report) {
-      try {
-        const report =
-          typeof row.combined_report === 'string'
-            ? JSON.parse(row.combined_report)
-            : row.combined_report;
-
-        if (report && report.score_breakdown) {
-          score_breakdown = {};
-          for (const [key, value] of Object.entries(report.score_breakdown)) {
-            if (typeof value === 'object' && value !== null && 'score' in value) {
-              score_breakdown[key] = { score: (value as any).score };
-            } else if (key === 'final_score') {
-              score_breakdown[key] = value;
-            }
+      const report = safeJsonParse<any>(row.combined_report, null);
+      if (report && report.score_breakdown) {
+        score_breakdown = {};
+        for (const [key, value] of Object.entries(report.score_breakdown)) {
+          if (typeof value === 'object' && value !== null && 'score' in value) {
+            score_breakdown[key] = { score: (value as any).score };
+          } else if (key === 'final_score') {
+            score_breakdown[key] = value;
           }
         }
-      } catch {
-        // Parsing failed — leave score_breakdown null.
       }
     }
 

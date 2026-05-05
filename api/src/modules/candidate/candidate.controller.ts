@@ -9,9 +9,16 @@ export async function createCandidateController(
   const db = request.tenantDb;
   if (!db) return reply.status(400).send({ error: 'Tenant context missing' });
 
-  // Optional: automatically grab IP if we are doing consent tracking
+  const { 
+    name, email, phone, consent_flag, consent_notice_version 
+  } = request.body;
+
   const input = {
-    ...request.body,
+    name,
+    email,
+    phone,
+    consent_flag: !!consent_flag,
+    consent_notice_version,
     consent_ip_address: request.ip
   };
 
