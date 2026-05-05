@@ -165,22 +165,22 @@ stages:
                   fi
 
                   optional_secrets="${optional_secrets}
-                    - name: sendgrid-key
-                      value: \"${SENDGRID_API_KEY_VALUE}\""
+                      - name: sendgrid-key
+                        value: \"${SENDGRID_API_KEY_VALUE}\""
                   optional_env="${optional_env}
-                    - name: SENDGRID_API_KEY
-                      secretRef: sendgrid-key
-                    - name: SENDGRID_FROM_EMAIL
-                      value: \"${SENDGRID_FROM_EMAIL_VALUE}\""
+                          - name: SENDGRID_API_KEY
+                            secretRef: sendgrid-key
+                          - name: SENDGRID_FROM_EMAIL
+                            value: \"${SENDGRID_FROM_EMAIL_VALUE}\""
                 fi
 
                 if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ]; then
                   optional_secrets="${optional_secrets}
-                    - name: recaptcha-secret
-                      value: \"${RECAPTCHA_SECRET_KEY_VALUE}\""
+                      - name: recaptcha-secret
+                        value: \"${RECAPTCHA_SECRET_KEY_VALUE}\""
                   optional_env="${optional_env}
-                    - name: RECAPTCHA_SECRET_KEY
-                      secretRef: recaptcha-secret"
+                          - name: RECAPTCHA_SECRET_KEY
+                            secretRef: recaptcha-secret"
                 fi
 
                 cat > api-containerapp.yaml <<YAML
