@@ -131,6 +131,7 @@ stages:
                 INTERNAL_SECRET_VALUE="$(get_secret_or_empty INTERNAL-CALLBACK-TOKEN)"
                 CANDIDATE_SESSION_SECRET_VALUE="$(get_secret_or_empty CANDIDATE-SESSION-SECRET)"
                 SENDGRID_API_KEY_VALUE="$(get_secret_or_empty SENDGRID-API-KEY)"
+                SENDGRID_FROM_EMAIL_VALUE="$(get_secret_or_empty SENDGRID-FROM-EMAIL)"
                 RECAPTCHA_SECRET_KEY_VALUE="$(get_secret_or_empty RECAPTCHA-SECRET-KEY)"
 
                 if [ -z "${MASTER_DB_PASSWORD_VALUE}" ]; then
@@ -158,12 +159,19 @@ stages:
                 optional_env=""
 
                 if [ -n "${SENDGRID_API_KEY_VALUE}" ]; then
+                  if [ -z "${SENDGRID_FROM_EMAIL_VALUE}" ]; then
+                    echo "SENDGRID-FROM-EMAIL is required in Key Vault when SENDGRID-API-KEY is configured." >&2
+                    exit 1
+                  fi
+
                   optional_secrets="${optional_secrets}
                     - name: sendgrid-key
                       value: \"${SENDGRID_API_KEY_VALUE}\""
                   optional_env="${optional_env}
                     - name: SENDGRID_API_KEY
-                      secretRef: sendgrid-key"
+                      secretRef: sendgrid-key
+                    - name: SENDGRID_FROM_EMAIL
+                      value: \"${SENDGRID_FROM_EMAIL_VALUE}\""
                 fi
 
                 if [ -n "${RECAPTCHA_SECRET_KEY_VALUE}" ]; then
