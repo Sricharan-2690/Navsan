@@ -63,7 +63,7 @@ def _get_anthropic_client():
 async def call_llm(
     system_prompt: str,
     user_prompt: str,
-    model: str = "claude-sonnet-4-20250514",
+    model: str = "claude-sonnet-4-6",
     max_tokens: int = AGENT_MAX_TOKENS,
     temperature: float = 0.0,
     timeout: int = LLM_TIMEOUT_SECONDS,
@@ -75,7 +75,7 @@ async def call_llm(
     Args:
         system_prompt: System message/instructions
         user_prompt: User message/query
-        model: Model identifier (default: claude-sonnet-4-20250514)
+        model: Model identifier (default: claude-sonnet-4-6)
         max_tokens: Maximum tokens in response
         temperature: Sampling temperature (0.0 = deterministic)
         timeout: Request timeout in seconds
@@ -190,7 +190,7 @@ def extract_json_from_response(response_text: str) -> Optional[Dict[str, Any]]:
 async def call_llm_with_json_response(
     system_prompt: str,
     user_prompt: str,
-    model: str = "claude-sonnet-4-20250514",
+    model: str = "claude-sonnet-4-6",
     max_tokens: int = AGENT_MAX_TOKENS,
     temperature: float = 0.0,
     timeout: int = LLM_TIMEOUT_SECONDS,
@@ -246,21 +246,12 @@ async def call_llm_with_json_response(
 
 
 def get_llm_model_for_agent(agent_name: str) -> str:
-    """
-    Get LLM model for an agent from environment variables.
-    
-    Args:
-        agent_name: Agent identifier
-        
-    Returns:
-        Model identifier
-    """
-    # Default model
-    default_model = "claude-sonnet-4-20250514"
-    
-    # Check for agent-specific override
-    env_var = f"{agent_name.upper()}_MODEL"
-    return os.getenv(env_var, default_model)
+    """Look up `<agent_name>_model` on settings. Raises on unknown name."""
+    from ..config.settings import settings
+    field = f"{agent_name}_model"
+    if not hasattr(settings, field):
+        raise ValueError(f"unknown agent_name: {agent_name!r}")
+    return getattr(settings, field)
 
 
 async def cleanup_all_clients():

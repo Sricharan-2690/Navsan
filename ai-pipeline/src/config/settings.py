@@ -28,28 +28,29 @@ class Settings(BaseSettings):
     azure_openai_api_key: Optional[str] = Field(default=None, env="AZURE_OPENAI_API_KEY")
     azure_openai_endpoint: Optional[str] = Field(default=None, env="AZURE_OPENAI_ENDPOINT")
     
-    # Provider configuration
-    default_provider: str = Field(default="anthropic", env="DEFAULT_PROVIDER")
-    
     # Gate thresholds
     gate_clear_reject_threshold: float = Field(default=0.30, env="GATE_CLEAR_REJECT_THRESHOLD")
     gate_high_risk_threshold: float = Field(default=0.55, env="GATE_HIGH_RISK_THRESHOLD")
-    
-    # Agent-specific LLM configuration
-    agent_1_provider: str = Field(default="anthropic", env="AGENT_1_PROVIDER")
-    agent_1_model: str = Field(default="claude-sonnet-4-6", env="AGENT_1_MODEL")
-    
-    agent_2_provider: str = Field(default="anthropic", env="AGENT_2_PROVIDER")
-    agent_2_model: str = Field(default="claude-haiku-4-5-20251001", env="AGENT_2_MODEL")
-    
-    agent_3_provider: str = Field(default="anthropic", env="AGENT_3_PROVIDER")
-    agent_3_model: str = Field(default="claude-haiku-4-5-20251001", env="AGENT_3_MODEL")
-    
-    agent_4_provider: str = Field(default="anthropic", env="AGENT_4_PROVIDER")
-    agent_4_model: str = Field(default="claude-sonnet-4-6", env="AGENT_4_MODEL")
-    
-    agent_5_provider: str = Field(default="anthropic", env="AGENT_5_PROVIDER")
-    agent_5_model: str = Field(default="claude-sonnet-4-6", env="AGENT_5_MODEL")
+
+    # Per-agent model. Field name must be <agent_name>_model.
+    consistency_checker_model: str = Field(
+        default="claude-haiku-4-5-20251001", env="CONSISTENCY_CHECKER_MODEL"
+    )
+    depth_analyzer_model: str = Field(
+        default="claude-haiku-4-5-20251001", env="DEPTH_ANALYZER_MODEL"
+    )
+    risk_analyzer_model: str = Field(
+        default="claude-sonnet-4-6", env="RISK_ANALYZER_MODEL"
+    )
+    career_progression_model: str = Field(
+        default="claude-sonnet-4-6", env="CAREER_PROGRESSION_MODEL"
+    )
+    skills_assessor_model: str = Field(
+        default="claude-sonnet-4-6", env="SKILLS_ASSESSOR_MODEL"
+    )
+    default_llm_model: str = Field(
+        default="claude-sonnet-4-6", env="DEFAULT_LLM_MODEL"
+    )
     
     # Azure Services
     azure_storage_connection_string: Optional[str] = Field(
