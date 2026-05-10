@@ -1,11 +1,13 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
+import axios from 'axios';
 import { JobInput, JobUpdateInput, JobPostingInput } from './jobs.types.js';
-import { 
-  createJobService, listJobsService, getJobService, 
+import {
+  createJobService, listJobsService, getJobService,
   updateJobService, closeJobService, getJobCandidatesService,
-  formatJobResponse, getJobFiltersService
+  formatJobResponse, formatPublicJobResponse, getJobFiltersService
 } from './jobs.service.js';
 import { generateQuestionsQueue } from '../../queue/bullmq.js';
+import { envConfig } from '../../config/env.js';
 
 function normalizeSkillList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -124,8 +126,10 @@ export async function getJobController(
 
   const job = await getJobService(db, request.params.id);
   if (!job) return reply.status(404).send({ error: 'Job not found' });
-  
-  return reply.send(formatJobResponse(job));
+
+  return reply.send(
+    request.user ? formatJobResponse(job) : formatPublicJobResponse(job),
+  );
 }
 
 export async function updateJobController(
@@ -244,4 +248,103 @@ export async function getJobQuestionsController(
     created_at: pool.created_at,
     updated_at: pool.updated_at
   });
+}
+
+const PARSE_MAX_FILE_BYTES = 5 * 1024 * 1024;
+const PARSE_MAX_TEXT_CHARS = 50_000;
+const PARSE_ALLOWED_MIME = new Set([
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+]);
+
+export async function parseJdController(request: FastifyRequest, reply: FastifyReply) {
+  const startedAt = Date.now();
+  let text: string | null = null;
+  let fileBuffer: Buffer | null = null;
+  let filenameHint: string | null = null;
+  let mime = '';
+
+  const contentType = request.headers['content-type'] ?? '';
+
+  if (contentType.includes('multipart/form-data')) {
+    const parts = request.parts();
+    for await (const part of parts) {
+      if (part.type === 'file' && part.fieldname === 'file') {
+        fileBuffer = await part.toBuffer();
+        mime = part.mimetype;
+        filenameHint = part.filename ?? null;
+      } else if (part.type === 'field' && part.fieldname === 'text') {
+        text = String(part.value ?? '').trim() || null;
+      }
+    }
+  } else {
+    const body = (request.body ?? {}) as { text?: string };
+    text = body.text?.trim() || null;
+  }
+
+  if (!text && !fileBuffer) {
+    return reply.status(400).send({ error: 'Provide either text or a file' });
+  }
+
+  if (fileBuffer) {
+    if (fileBuffer.length > PARSE_MAX_FILE_BYTES) {
+      return reply.status(400).send({ error: 'File exceeds 5MB' });
+    }
+    if (mime && !PARSE_ALLOWED_MIME.has(mime)) {
+      return reply.status(400).send({ error: `Unsupported file type: ${mime}` });
+    }
+    if (mime === 'text/plain') {
+      text = fileBuffer.toString('utf-8').trim();
+      fileBuffer = null;
+    }
+  }
+
+  if (text && text.length > PARSE_MAX_TEXT_CHARS) {
+    return reply.status(400).send({
+      error: `JD text exceeds ${PARSE_MAX_TEXT_CHARS} character limit`,
+      length: text.length,
+    });
+  }
+
+  const aiPayload: { text?: string; file_b64?: string; filename_hint?: string } = {};
+  if (fileBuffer) {
+    aiPayload.file_b64 = fileBuffer.toString('base64');
+    if (filenameHint) aiPayload.filename_hint = filenameHint;
+  } else if (text) {
+    aiPayload.text = text;
+  }
+
+  try {
+    const aiResp = await axios.post(
+      `${envConfig.AI_PIPELINE_URL}/api/v1/parse-jd`,
+      aiPayload,
+      { timeout: 60_000 },
+    );
+    request.log.info(
+      {
+        tenant_id: request.tenant?.id,
+        user_id: request.user?.id,
+        source: fileBuffer ? 'file' : 'text',
+        jd_chars: text?.length ?? null,
+        file_bytes: fileBuffer?.length ?? null,
+        latency_ms: Date.now() - startedAt,
+      },
+      'parseJd: succeeded',
+    );
+    return reply.send(aiResp.data);
+  } catch (err: any) {
+    request.log.error(
+      {
+        err: err?.message ?? err,
+        tenant_id: request.tenant?.id,
+        user_id: request.user?.id,
+        latency_ms: Date.now() - startedAt,
+      },
+      'parseJd: AI pipeline call failed',
+    );
+    const status = err?.response?.status ?? 502;
+    const detail = err?.response?.data?.detail ?? 'AI pipeline error';
+    return reply.status(status >= 400 && status < 600 ? status : 502).send({ error: detail });
+  }
 }

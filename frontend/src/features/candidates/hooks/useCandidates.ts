@@ -5,6 +5,7 @@ import {
   fetchCandidates,
   postRecruiterAction,
 } from '@/features/candidates/services/candidatesApi';
+import { postEscalation, type EscalationPayload } from '@/features/candidates/services/escalationApi';
 import type { RecruiterAction } from '@/shared/types/domain';
 
 export function useCandidates() {
@@ -38,6 +39,20 @@ export function useRecruiterAction(applicationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (action: RecruiterAction) => postRecruiterAction(applicationId, action),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['applications', applicationId] }),
+        queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+        queryClient.invalidateQueries({ queryKey: ['candidates'] }),
+      ]);
+    },
+  });
+}
+
+export function useEscalateToHm(applicationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: EscalationPayload) => postEscalation(applicationId, payload),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['applications', applicationId] }),

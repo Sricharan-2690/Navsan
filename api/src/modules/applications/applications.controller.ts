@@ -114,6 +114,12 @@ export async function submitApplicationController(request: FastifyRequest, reply
   // (Moving job fetch up to validate skills)
   const job = await db('jobs').where({ id: job_id }).first();
   if (!job) return reply.status(404).send({ error: 'Job not found' });
+  if (job.status !== 'active') {
+    return reply.status(410).send({
+      error: 'This role is no longer accepting applications.',
+      job_status: job.status,
+    });
+  }
 
   // --- Mandatory Skill Assessment Validation ---
   const formattedJob = formatJobResponse(job);

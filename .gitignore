@@ -41,3 +41,15 @@ pgdata/
 
 api/AntigravityFiles
 api/AntigravityFiles/**
+
+# Internal docs (review logs, audits, scratch notes — never committed)
+BUGS.md
+**/BUGS.md
+REVIEW.md
+**/REVIEW.md
+AUDIT.md
+**/AUDIT.md
+NOTES.md
+**/NOTES.md
+TODO.md
+**/TODO.md

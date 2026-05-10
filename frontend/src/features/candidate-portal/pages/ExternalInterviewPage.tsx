@@ -1,23 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, Loader2, Mic, RotateCcw, Send, ShieldCheck, Square } from 'lucide-react';
-import { CandidateHero } from '@/features/candidate-portal/components/CandidateHero';
-import { CandidateField, CandidateInput, CandidateSelect } from '@/features/candidate-portal/components/FormControls';
+import { Check, ChevronDown, Loader2, Mic, MicOff, RotateCcw, Square } from 'lucide-react';
 import { AudioWaveVisualizer } from '@/features/candidate-portal/components/AudioWaveVisualizer';
-import { requestStage2Otp, submitStage2Audio, verifyStage2Otp, type Stage2FormResponses } from '@/features/candidate-portal/services/applyApi';
-import { Button } from '@/shared/ui/Button';
+import {
+  requestStage2Otp,
+  submitStage2Audio,
+  verifyStage2Otp,
+  type Stage2FormResponses,
+} from '@/features/candidate-portal/services/applyApi';
 import { useTenant } from '@/features/tenant/TenantContext';
+import { Pill } from '@/shared/ui/Pill';
+import { ToneBanner } from '@/shared/ui/ToneBanner';
 import { toApiRequestError } from '@/shared/api/errors';
+import { cn } from '@/shared/ui/cn';
 
-const questions = [
+type InterviewQuestion = { title: string; prompt: string };
+
+const QUESTIONS: InterviewQuestion[] = [
   {
     title: 'Background',
     prompt: 'Walk us through your professional journey and the experience most relevant to this role.',
   },
   {
     title: 'Role alignment',
-    prompt: 'What interests you about this position, and why is it a good next step?',
+    prompt: 'What interests you about this position, and why is it a good next step for you?',
   },
   {
     title: 'Project depth',
@@ -25,15 +32,20 @@ const questions = [
   },
 ];
 
-type Recording = {
-  blob: Blob;
-  durationMs: number;
-};
+const RETAKE_LIMIT = 1;
+const MIN_RECORDING_BYTES = 32;
+const RESEND_COOLDOWN_S = 30;
+
+type RecordedAnswer = { blob: Blob; durationMs: number };
+type Phase = 'pre-start' | 'otp' | 'record' | 'submitting' | 'done';
+type RecordState = 'idle' | 'recording' | 'review';
+type MicError = 'denied' | 'nodevice' | null;
 
 function formatDuration(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${(seconds % 60).toString().padStart(2, '0')}`;
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
 function pickMime(): string | undefined {
@@ -42,31 +54,47 @@ function pickMime(): string | undefined {
   return candidates.find((mime) => MediaRecorder.isTypeSupported(mime));
 }
 
+function classifyMicError(error: unknown): MicError {
+  if (error && typeof error === 'object' && 'name' in error) {
+    const name = String((error as { name?: string }).name ?? '');
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') return 'denied';
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'nodevice';
+  }
+  return 'denied';
+}
+
 export function ExternalInterviewPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
   const { tenant } = useTenant();
   const safeToken = token?.trim() ?? '';
-  const [otpRequested, setOtpRequested] = useState(false);
+
+  const [phase, setPhase] = useState<Phase>('pre-start');
   const [otp, setOtp] = useState('');
+  const [otpRequested, setOtpRequested] = useState(false);
+  const [otpError, setOtpError] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [sessionToken, setSessionToken] = useState('');
   const [applicationId, setApplicationId] = useState('');
-  const [phase, setPhase] = useState<'verify' | 'record' | 'submitting' | 'complete'>('verify');
+
   const [currentQuestion, setCurrentQuestion] = useState(0);
-  const [recordState, setRecordState] = useState<'idle' | 'recording' | 'review'>('idle');
-  const [recordings, setRecordings] = useState<Array<Recording | null>>(() => questions.map(() => null));
+  const [recordState, setRecordState] = useState<RecordState>('idle');
+  const [recordings, setRecordings] = useState<Array<RecordedAnswer | null>>(() => QUESTIONS.map(() => null));
+  const [retakesUsed, setRetakesUsed] = useState<number[]>(() => QUESTIONS.map(() => 0));
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [localError, setLocalError] = useState('');
-  const [yearsExperience, setYearsExperience] = useState('');
-  const [currentRole, setCurrentRole] = useState('');
-  const [noticePeriod, setNoticePeriod] = useState('30 days');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const [recordError, setRecordError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [micError, setMicError] = useState<MicError>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const startRef = useRef(0);
   const timerRef = useRef(0);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
 
   const requestOtpMutation = useMutation({ mutationFn: () => requestStage2Otp(safeToken) });
   const verifyOtpMutation = useMutation({ mutationFn: () => verifyStage2Otp(safeToken, otp) });
@@ -75,52 +103,114 @@ export function ExternalInterviewPage() {
       submitStage2Audio(safeToken, sessionToken, blob, formResponses),
   });
 
-  const allAnswered = useMemo(() => recordings.every((recording) => recording?.blob.size), [recordings]);
-  const activeQuestion = questions[currentQuestion];
-
   const stopTracks = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     setStream(null);
   }, []);
 
-  useEffect(() => () => stopTracks(), [stopTracks]);
+  useEffect(() => {
+    return () => {
+      stopTracks();
+      window.clearInterval(timerRef.current);
+      if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+        try {
+          recorderRef.current.stop();
+        } catch {
+          recorderRef.current = null;
+        }
+      }
+    };
+  }, [stopTracks]);
 
   useEffect(() => {
     if (recordState !== 'recording') {
       window.clearInterval(timerRef.current);
       return;
     }
-    timerRef.current = window.setInterval(() => setElapsedMs(Math.floor(performance.now() - startRef.current)), 200);
+    timerRef.current = window.setInterval(
+      () => setElapsedMs(Math.floor(performance.now() - startRef.current)),
+      200,
+    );
     return () => window.clearInterval(timerRef.current);
   }, [recordState]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const id = window.setInterval(() => setResendCooldown((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearInterval(id);
+  }, [resendCooldown]);
+
+  useEffect(() => {
+    const current = recordings[currentQuestion];
+    if (!current) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(current.blob);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [recordings, currentQuestion]);
+
+  useEffect(() => {
+    if (phase === 'otp' && otpRequested) {
+      otpInputRef.current?.focus();
+    }
+  }, [phase, otpRequested]);
+
+  const allAnswered = useMemo(
+    () => recordings.every((recording) => recording && recording.blob.size > 0),
+    [recordings],
+  );
+
+  const activeQuestion = QUESTIONS[currentQuestion];
+  const reachedFinalQuestion = currentQuestion === QUESTIONS.length - 1;
+  const reviewCurrent = recordings[currentQuestion];
+  const retakeUsedHere = retakesUsed[currentQuestion] >= RETAKE_LIMIT;
+  const tenantName = tenant?.name ?? 'Careers';
+
   async function sendOtp() {
-    setLocalError('');
+    setOtpError('');
     try {
       await requestOtpMutation.mutateAsync();
       setOtpRequested(true);
+      setResendCooldown(RESEND_COOLDOWN_S);
     } catch (error) {
-      setLocalError(toApiRequestError(error).message);
+      setOtpError(toApiRequestError(error).message);
     }
   }
 
   async function verifyOtp() {
-    setLocalError('');
+    setOtpError('');
+    if (otp.length < 6) {
+      setOtpError('Please enter the 6-digit code.');
+      return;
+    }
     try {
       const result = await verifyOtpMutation.mutateAsync();
       setSessionToken(result.sessionToken);
       setApplicationId(result.applicationId ?? '');
       setPhase('record');
     } catch (error) {
-      setLocalError(toApiRequestError(error).message);
+      setOtpError(toApiRequestError(error).message);
     }
   }
 
+  function startInterview() {
+    if (!safeToken) {
+      setOtpError('This interview link is missing its token. Please use the link from your email.');
+      setPhase('otp');
+      return;
+    }
+    setPhase('otp');
+    if (!otpRequested) void sendOtp();
+  }
+
   async function startRecording() {
-    setLocalError('');
+    setRecordError('');
+    setMicError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setLocalError('Your browser does not support microphone recording from this page.');
+      setRecordError('Your browser does not support microphone recording from this page.');
       return;
     }
     try {
@@ -129,7 +219,9 @@ export function ExternalInterviewPage() {
       setStream(mediaStream);
       chunksRef.current = [];
       const mime = pickMime();
-      const recorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+      const recorder = mime
+        ? new MediaRecorder(mediaStream, { mimeType: mime })
+        : new MediaRecorder(mediaStream);
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
@@ -138,8 +230,9 @@ export function ExternalInterviewPage() {
       startRef.current = performance.now();
       setElapsedMs(0);
       setRecordState('recording');
-    } catch {
-      setLocalError('We could not access the microphone. Please allow permission and try again.');
+    } catch (error) {
+      const kind = classifyMicError(error);
+      setMicError(kind);
       stopTracks();
     }
   }
@@ -155,60 +248,68 @@ export function ExternalInterviewPage() {
     recorder.onstop = () => {
       const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
       chunksRef.current = [];
-      if (blob.size < 32) {
-        setLocalError('Recording was too short. Please try again.');
+      if (blob.size < MIN_RECORDING_BYTES) {
+        setRecordError('Recording was too short. Please try again.');
         setRecordState('idle');
         stopTracks();
         return;
       }
-      setRecordings((current) => current.map((item, index) => index === currentQuestion ? { blob, durationMs } : item));
+      setRecordings((current) =>
+        current.map((item, index) => (index === currentQuestion ? { blob, durationMs } : item)),
+      );
       setRecordState('review');
       stopTracks();
     };
-    recorder.stop();
+    try {
+      recorder.stop();
+    } catch {
+      stopTracks();
+      setRecordState('idle');
+    }
   }
 
   function rerecord() {
+    if (retakeUsedHere) return;
     chunksRef.current = [];
     recorderRef.current = null;
     stopTracks();
-    setRecordings((current) => current.map((item, index) => index === currentQuestion ? null : item));
+    setRetakesUsed((current) =>
+      current.map((value, index) => (index === currentQuestion ? value + 1 : value)),
+    );
+    setRecordings((current) =>
+      current.map((item, index) => (index === currentQuestion ? null : item)),
+    );
     setRecordState('idle');
-    setLocalError('');
+    setRecordError('');
   }
 
   function nextQuestion() {
+    setRecordError('');
     setRecordState('idle');
-    setLocalError('');
-    setCurrentQuestion((index) => Math.min(index + 1, questions.length - 1));
+    setCurrentQuestion((index) => Math.min(index + 1, QUESTIONS.length - 1));
   }
 
   function combinedAudio(): Blob | null {
-    const blobs = recordings.filter((recording): recording is Recording => recording !== null).map((recording) => recording.blob);
+    const blobs = recordings
+      .filter((entry): entry is RecordedAnswer => entry !== null)
+      .map((entry) => entry.blob);
     if (!blobs.length) return null;
     return new Blob(blobs, { type: blobs[0].type || 'audio/webm' });
   }
 
   async function submitInterview() {
-    setLocalError('');
+    setSubmitError('');
     if (!sessionToken) {
-      setLocalError('Please verify the OTP before submitting.');
-      return;
-    }
-    if (!yearsExperience.trim() || !currentRole.trim() || !noticePeriod.trim()) {
-      setLocalError('Please complete the quick confirmation fields.');
+      setSubmitError('Please verify the OTP before submitting.');
       return;
     }
     const audio = combinedAudio();
     if (!audio || !allAnswered) {
-      setLocalError('Please record all answers before submitting.');
+      setSubmitError('Please record all answers before submitting.');
       return;
     }
     const formResponses: Stage2FormResponses = {
-      years_of_experience: Number.parseFloat(yearsExperience) || 0,
-      current_role: currentRole.trim(),
-      notice_period: noticePeriod,
-      questions: questions.map((question, index) => ({
+      questions: QUESTIONS.map((question, index) => ({
         index,
         title: question.title,
         prompt: question.prompt,
@@ -222,159 +323,466 @@ export function ExternalInterviewPage() {
         navigate(`/applications/${applicationId}/status`, { replace: true });
         return;
       }
-      setPhase('complete');
+      setPhase('done');
     } catch (error) {
-      setLocalError(toApiRequestError(error).message);
+      setSubmitError(toApiRequestError(error).message);
       setPhase('record');
     }
   }
 
-  if (phase === 'verify') {
-    return (
-      <main className="min-h-screen bg-background">
-        <CandidateHero
-          description="We will send a one-time code to the email attached to your application before recording begins."
-          eyebrow={`${tenant?.name ?? 'Careers'} verification`}
-          title="Verify it is you"
-          meta={<span className="rounded-md border border-white/15 bg-white/10 px-2 py-1 font-mono text-xs text-white">{safeToken.slice(0, 36) || 'Missing token'}</span>}
+  return (
+    <div className="min-h-screen bg-background text-ink">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[520px] items-center gap-2 px-5 py-3 text-[13px]">
+          <span className="font-semibold tracking-tight text-ink">{tenantName}</span>
+          <span className="text-muted-2">·</span>
+          <span className="text-muted">Interview</span>
+        </div>
+      </header>
+
+      <main className="mx-auto flex max-w-[520px] flex-col gap-6 px-5 py-8 sm:py-10">
+        {phase === 'pre-start' && (
+          <PreStart onStart={startInterview} tenantName={tenantName} />
+        )}
+
+        {phase === 'otp' && (
+          <OtpGate
+            inputRef={otpInputRef}
+            otp={otp}
+            onChange={setOtp}
+            onVerify={() => void verifyOtp()}
+            onResend={() => void sendOtp()}
+            isVerifying={verifyOtpMutation.isPending}
+            isSending={requestOtpMutation.isPending}
+            otpRequested={otpRequested}
+            cooldown={resendCooldown}
+            error={otpError}
+          />
+        )}
+
+        {(phase === 'record' || phase === 'submitting') && micError && (
+          <MicDeniedPanel
+            kind={micError}
+            onRetry={() => void startRecording()}
+            onDismiss={() => setMicError(null)}
+          />
+        )}
+
+        {(phase === 'record' || phase === 'submitting') && !micError && (
+          <RecordPanel
+            question={activeQuestion}
+            index={currentQuestion}
+            total={QUESTIONS.length}
+            recordState={recordState}
+            elapsedMs={elapsedMs}
+            stream={stream}
+            recording={reviewCurrent}
+            previewUrl={previewUrl}
+            retakeUsed={retakeUsedHere}
+            isFinal={reachedFinalQuestion}
+            isSubmitting={phase === 'submitting' || submitMutation.isPending}
+            error={recordError || submitError}
+            onStart={() => void startRecording()}
+            onStop={stopRecording}
+            onRerecord={rerecord}
+            onNext={nextQuestion}
+            onSubmit={() => void submitInterview()}
+          />
+        )}
+
+        {phase === 'done' && <DoneScreen tenantName={tenantName} />}
+      </main>
+    </div>
+  );
+}
+
+function PreStart({ onStart, tenantName }: { onStart: () => void; tenantName: string }) {
+  return (
+    <section className="flex flex-col gap-5">
+      <Pill tone="warn" className="self-start">
+        Stage 2 of 2 · Audio interview
+      </Pill>
+      <h1 className="text-[30px] font-semibold leading-tight tracking-tight text-ink">
+        Nice — your resume passed Stage 1
+      </h1>
+      <p className="text-[15px] leading-relaxed text-muted">
+        Three short questions from the {tenantName} hiring team. Speak naturally — aim for 90 seconds to
+        3 minutes per answer. We transcribe your audio so the team can review it alongside your resume.
+      </p>
+
+      <div className="grid grid-cols-3 gap-2 rounded-md border border-line bg-surface p-3 text-center">
+        <Stat label="Questions" value="3" />
+        <Stat label="Time" value="~10 min" />
+        <Stat label="Retakes" value="1 / Q" />
+      </div>
+
+      <button
+        type="button"
+        onClick={onStart}
+        className="tb-focus inline-flex w-full items-center justify-center gap-2 rounded-md border border-accent bg-accent px-4 py-3 text-[14px] font-semibold text-accent-ink transition hover:border-accent-hover hover:bg-accent-hover sm:w-auto sm:self-start sm:px-6"
+      >
+        <Mic className="h-4 w-4" />
+        Start audio interview
+      </button>
+
+      <p className="text-[12px] leading-relaxed text-muted">
+        We'll request microphone access when you start. Make sure your mic is connected and you're somewhere quiet.
+      </p>
+    </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col items-center gap-0.5 px-1 py-1">
+      <span className="text-[11px] uppercase tracking-wide text-muted">{label}</span>
+      <span className="text-[14px] font-semibold tracking-tight text-ink">{value}</span>
+    </div>
+  );
+}
+
+function OtpGate({
+  inputRef,
+  otp,
+  onChange,
+  onVerify,
+  onResend,
+  isVerifying,
+  isSending,
+  otpRequested,
+  cooldown,
+  error,
+}: {
+  inputRef: React.RefObject<HTMLInputElement>;
+  otp: string;
+  onChange: (value: string) => void;
+  onVerify: () => void;
+  onResend: () => void;
+  isVerifying: boolean;
+  isSending: boolean;
+  otpRequested: boolean;
+  cooldown: number;
+  error: string;
+}) {
+  return (
+    <section className="flex flex-col gap-5">
+      <Pill tone="warn" className="self-start">
+        Verify it's you
+      </Pill>
+      <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">
+        Enter the 6-digit code we sent
+      </h1>
+      <p className="text-[14px] leading-relaxed text-muted">
+        We've sent a one-time code to the email on your application. Enter it below to start the interview.
+        Codes expire quickly.
+      </p>
+
+      <label className="flex flex-col gap-2">
+        <span className="text-[12.5px] font-medium text-ink">Verification code</span>
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          maxLength={6}
+          value={otp}
+          onChange={(event) => onChange(event.target.value.replace(/\D+/g, '').slice(0, 6))}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && otp.length === 6 && !isVerifying) onVerify();
+          }}
+          placeholder="123456"
+          className="tb-focus w-full rounded-md border border-line bg-surface px-4 py-3 text-center font-mono text-[22px] tracking-[0.5em] text-ink outline-none placeholder:text-muted-2"
+          aria-label="Six-digit verification code"
         />
-        <section className="relative z-10 mx-auto -mt-12 max-w-2xl px-4 pb-14 sm:px-6">
-          <div className="overflow-hidden rounded-md border border-line bg-surface shadow-[0_22px_55px_-14px_rgba(15,23,42,0.24)]">
-            <div className="border-b border-line bg-raised px-5 py-5 sm:px-8">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-accent-hover" />
-                <h2 className="font-semibold text-ink">One-time passcode</h2>
-              </div>
-              <p className="mt-1 text-sm text-muted">Codes expire quickly and can only be used for this invitation.</p>
+      </label>
+
+      {error && <ToneBanner tone="bad">{error}</ToneBanner>}
+
+      <button
+        type="button"
+        onClick={onVerify}
+        disabled={otp.length < 6 || isVerifying}
+        className="tb-focus inline-flex w-full items-center justify-center gap-2 rounded-md border border-accent bg-accent px-4 py-3 text-[14px] font-semibold text-accent-ink transition hover:border-accent-hover hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isVerifying ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Verifying…
+          </>
+        ) : (
+          'Verify and continue'
+        )}
+      </button>
+
+      <div className="flex items-center justify-between text-[12.5px] text-muted">
+        <span>{otpRequested ? 'Didn’t get it?' : 'No code yet?'}</span>
+        <button
+          type="button"
+          onClick={onResend}
+          disabled={cooldown > 0 || isSending}
+          className="tb-focus rounded text-[12.5px] font-medium text-accent-700 hover:text-accent-hover disabled:cursor-not-allowed disabled:text-muted"
+        >
+          {cooldown > 0 ? `Resend in ${cooldown}s` : isSending ? 'Sending…' : 'Resend code'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function RecordPanel({
+  question,
+  index,
+  total,
+  recordState,
+  elapsedMs,
+  stream,
+  recording,
+  previewUrl,
+  retakeUsed,
+  isFinal,
+  isSubmitting,
+  error,
+  onStart,
+  onStop,
+  onRerecord,
+  onNext,
+  onSubmit,
+}: {
+  question: InterviewQuestion;
+  index: number;
+  total: number;
+  recordState: RecordState;
+  elapsedMs: number;
+  stream: MediaStream | null;
+  recording: RecordedAnswer | null;
+  previewUrl: string | null;
+  retakeUsed: boolean;
+  isFinal: boolean;
+  isSubmitting: boolean;
+  error: string;
+  onStart: () => void;
+  onStop: () => void;
+  onRerecord: () => void;
+  onNext: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <section className="flex flex-col gap-5">
+      <div className="flex items-center justify-between">
+        <Pill tone="neutral">
+          Question {index + 1} of {total}
+        </Pill>
+        <span className="text-[11.5px] uppercase tracking-wide text-muted">{question.title}</span>
+      </div>
+
+      <h2 className="text-[20px] font-semibold leading-snug tracking-tight text-ink sm:text-[22px]">
+        {question.prompt}
+      </h2>
+
+      <div className="flex flex-col items-center gap-4 rounded-md border border-line bg-surface p-6">
+        {recordState === 'idle' && !recording && (
+          <RecordButton onClick={onStart} state="idle" disabled={isSubmitting} ariaLabel="Start recording" />
+        )}
+
+        {recordState === 'recording' && (
+          <>
+            <RecordButton onClick={onStop} state="recording" ariaLabel="Stop recording" />
+            <div className="flex items-center gap-2 text-[13px] text-ink">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-bad" />
+              <span className="font-mono tabular-nums text-[15px] tracking-tight">{formatDuration(elapsedMs)}</span>
             </div>
-            <div className="space-y-4 p-5 sm:p-8">
-              {localError ? <p className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-bad"><AlertCircle className="mt-0.5 h-4 w-4" />{localError}</p> : null}
-              {!otpRequested ? (
-                <Button disabled={!safeToken || requestOtpMutation.isPending} icon={requestOtpMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined} onClick={() => void sendOtp()} variant="primary">
-                  {requestOtpMutation.isPending ? 'Sending...' : 'Send verification code'}
-                </Button>
-              ) : (
-                <div className="space-y-4">
-                  <CandidateField label="Enter the 6-digit code" required>
-                    <CandidateInput autoComplete="one-time-code" autoFocus className="text-center font-mono tracking-[0.4em]" inputMode="numeric" maxLength={6} onChange={(event) => setOtp(event.target.value.replace(/\D+/g, '').slice(0, 6))} placeholder="123456" value={otp} />
-                  </CandidateField>
-                  <div className="flex flex-wrap gap-3">
-                    <Button disabled={otp.length < 6 || verifyOtpMutation.isPending} icon={verifyOtpMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined} onClick={() => void verifyOtp()} variant="primary">
-                      {verifyOtpMutation.isPending ? 'Verifying...' : 'Verify and continue'}
-                    </Button>
-                    <Button disabled={requestOtpMutation.isPending} onClick={() => void sendOtp()}>
-                      Resend code
-                    </Button>
-                  </div>
-                </div>
-              )}
+            <AudioWaveVisualizer active stream={stream} className="w-full" />
+          </>
+        )}
+
+        {recordState === 'review' && recording && (
+          <div className="flex w-full flex-col items-center gap-4">
+            <div className="flex items-center gap-2 text-[13px] text-good-700">
+              <Check className="h-4 w-4" />
+              <span className="font-medium">Captured {formatDuration(recording.durationMs)}</span>
             </div>
+            {previewUrl && (
+              <audio controls src={previewUrl} className="w-full">
+                Your browser does not support audio playback.
+              </audio>
+            )}
           </div>
-        </section>
-      </main>
-    );
-  }
+        )}
+      </div>
 
-  if (phase === 'complete') {
+      {error && <ToneBanner tone="bad">{error}</ToneBanner>}
+
+      {recordState === 'review' && recording && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            type="button"
+            onClick={onRerecord}
+            disabled={retakeUsed || isSubmitting}
+            className="tb-focus inline-flex w-full items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 py-3 text-[13.5px] font-medium text-ink transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          >
+            <RotateCcw className="h-4 w-4" />
+            {retakeUsed ? 'Retake used' : 'Re-record'}
+          </button>
+          {isFinal ? (
+            <button
+              type="button"
+              onClick={onSubmit}
+              disabled={isSubmitting}
+              className="tb-focus inline-flex w-full items-center justify-center gap-2 rounded-md border border-accent bg-accent px-4 py-3 text-[14px] font-semibold text-accent-ink transition hover:border-accent-hover hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Submitting…
+                </>
+              ) : (
+                'Submit interview'
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onNext}
+              disabled={isSubmitting}
+              className="tb-focus inline-flex w-full items-center justify-center gap-2 rounded-md border border-accent bg-accent px-4 py-3 text-[14px] font-semibold text-accent-ink transition hover:border-accent-hover hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            >
+              Use this take
+            </button>
+          )}
+        </div>
+      )}
+
+      <p className="text-[12px] leading-relaxed text-muted">
+        Your audio is private to the hiring team. We transcribe it but never share recordings publicly.
+      </p>
+    </section>
+  );
+}
+
+function RecordButton({
+  state,
+  onClick,
+  disabled,
+  ariaLabel,
+}: {
+  state: 'idle' | 'recording';
+  onClick: () => void;
+  disabled?: boolean;
+  ariaLabel: string;
+}) {
+  const recording = state === 'recording';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      className={cn(
+        'tb-focus grid h-[76px] w-[76px] place-items-center rounded-full border transition duration-200 disabled:cursor-not-allowed disabled:opacity-50',
+        recording
+          ? 'border-bad bg-bad text-surface shadow-[0_0_0_6px_var(--tb-bad-50)] hover:opacity-95'
+          : 'border-ink bg-ink text-surface hover:opacity-90',
+      )}
+    >
+      {recording ? <Square className="h-6 w-6 fill-current" /> : <Mic className="h-7 w-7" />}
+    </button>
+  );
+}
+
+function MicDeniedPanel({
+  kind,
+  onRetry,
+  onDismiss,
+}: {
+  kind: NonNullable<MicError>;
+  onRetry: () => void;
+  onDismiss: () => void;
+}) {
+  if (kind === 'nodevice') {
     return (
-      <main className="min-h-screen bg-background">
-        <CandidateHero
-          description="Your recording has been submitted. The hiring team will review it with your application."
-          eyebrow={`${tenant?.name ?? 'Careers'} interview`}
-          title="Interview complete"
-        />
-      </main>
+      <ToneBanner tone="bad">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <MicOff className="h-4 w-4 text-bad-700" />
+            <h3 className="text-[14px] font-semibold text-ink">No microphone detected</h3>
+          </div>
+          <p className="text-[13px] leading-relaxed text-muted">
+            Please connect a microphone and refresh this page to continue.
+          </p>
+        </div>
+      </ToneBanner>
     );
   }
-
-  const isSubmitting = phase === 'submitting' || submitMutation.isPending;
-  const reachedFinalQuestion = currentQuestion === questions.length - 1;
 
   return (
-    <main className="min-h-screen bg-background">
-      <CandidateHero
-        description="Answer the questions by speaking naturally. You can re-record before moving to the next question."
-        eyebrow={`${tenant?.name ?? 'Careers'} Stage 2`}
-        title="Voice interview"
-        meta={<span className="rounded-md border border-white/15 bg-white/10 px-2 py-1 text-xs text-white">Question {currentQuestion + 1} / {questions.length}</span>}
-      />
-      <section className="relative z-10 mx-auto -mt-12 max-w-4xl space-y-5 px-4 pb-14 sm:px-6">
-        <div className="rounded-md border border-line bg-surface p-5 shadow-[0_22px_55px_-14px_rgba(15,23,42,0.24)] sm:p-8">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <CandidateField label="Years of experience" required>
-              <CandidateInput disabled={isSubmitting} min={0} onChange={(event) => setYearsExperience(event.target.value)} step={0.5} type="number" value={yearsExperience} />
-            </CandidateField>
-            <CandidateField label="Current role" required>
-              <CandidateInput disabled={isSubmitting} onChange={(event) => setCurrentRole(event.target.value)} placeholder="Senior Engineer" value={currentRole} />
-            </CandidateField>
-            <CandidateField label="Notice period" required>
-              <CandidateSelect disabled={isSubmitting} onChange={(event) => setNoticePeriod(event.target.value)} value={noticePeriod}>
-                <option>Immediate</option>
-                <option>15 days</option>
-                <option>30 days</option>
-                <option>60 days</option>
-                <option>90 days</option>
-              </CandidateSelect>
-            </CandidateField>
-          </div>
+    <ToneBanner tone="bad">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <MicOff className="h-4 w-4 text-bad-700" />
+          <h3 className="text-[14px] font-semibold text-ink">Microphone access denied</h3>
         </div>
+        <p className="text-[13px] leading-relaxed text-muted">
+          We can't record without microphone access. Re-enable it in your browser, then try again.
+        </p>
+        <div className="flex flex-col gap-1.5">
+          <HelpDetail summary="iOS Safari">
+            Open Settings → Safari → Camera & Microphone, set Microphone to Allow, then refresh this page.
+          </HelpDetail>
+          <HelpDetail summary="Chrome on desktop">
+            Click the lock icon in the address bar → Site settings → set Microphone to Allow, then reload.
+          </HelpDetail>
+          <HelpDetail summary="Android Chrome">
+            Tap the lock icon → Permissions → enable Microphone. If still blocked, open phone Settings →
+            Apps → Chrome → Permissions and enable Microphone.
+          </HelpDetail>
+        </div>
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="tb-focus inline-flex w-full items-center justify-center gap-2 rounded-md border border-accent bg-accent px-4 py-2.5 text-[13.5px] font-semibold text-accent-ink transition hover:border-accent-hover hover:bg-accent-hover sm:w-auto"
+          >
+            <Mic className="h-4 w-4" />
+            Try again
+          </button>
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="tb-focus inline-flex w-full items-center justify-center rounded-md border border-line bg-surface px-4 py-2.5 text-[13px] font-medium text-ink transition hover:bg-surface-2 sm:w-auto"
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
+    </ToneBanner>
+  );
+}
 
-        <div className="overflow-hidden rounded-md border border-line bg-surface shadow-[0_22px_55px_-14px_rgba(15,23,42,0.24)]">
-          <div className="border-b border-line bg-raised px-5 py-5 sm:px-8">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{activeQuestion.title}</p>
-            <h2 className="mt-2 text-xl font-semibold leading-snug text-ink">{activeQuestion.prompt}</h2>
-          </div>
-          <div className="space-y-5 p-5 sm:p-8">
-            {localError ? <p className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-bad"><AlertCircle className="mt-0.5 h-4 w-4" />{localError}</p> : null}
-            {recordState === 'idle' ? (
-              <div className="grid min-h-60 place-items-center rounded-md border border-dashed border-line bg-raised p-8 text-center">
-                <div>
-                  <Mic className="mx-auto h-12 w-12 text-accent-hover" strokeWidth={1.4} />
-                  <p className="mx-auto mt-4 max-w-md text-sm text-muted">Start when ready. Speak clearly and stop when your answer is complete.</p>
-                  <Button className="mt-5" disabled={isSubmitting} icon={<Mic className="h-4 w-4" />} onClick={() => void startRecording()} variant="primary">
-                    Start recording
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-            {recordState === 'recording' ? (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-                    <span className="h-3 w-3 rounded-full bg-red-500" />
-                    Recording
-                    <span className="rounded-md bg-raised px-2 py-0.5 font-mono text-xs text-muted">{formatDuration(elapsedMs)}</span>
-                  </div>
-                  <Button icon={<Square className="h-4 w-4 fill-current" />} onClick={stopRecording} variant="danger">
-                    Stop
-                  </Button>
-                </div>
-                <AudioWaveVisualizer active stream={stream} />
-              </div>
-            ) : null}
-            {recordState === 'review' && recordings[currentQuestion] ? (
-              <div className="rounded-md border border-line bg-raised p-4">
-                <p className="text-sm font-semibold text-ink">Answer recorded</p>
-                <p className="mt-1 text-sm text-muted">{formatDuration(recordings[currentQuestion]?.durationMs ?? 0)} captured</p>
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <Button disabled={isSubmitting} icon={<RotateCcw className="h-4 w-4" />} onClick={rerecord}>
-                    Re-record
-                  </Button>
-                  {reachedFinalQuestion ? (
-                    <Button disabled={!allAnswered || isSubmitting} icon={isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} onClick={() => void submitInterview()} variant="primary">
-                      {isSubmitting ? 'Submitting...' : 'Submit interview'}
-                    </Button>
-                  ) : (
-                    <Button disabled={isSubmitting} onClick={nextQuestion} variant="primary">
-                      Next question
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-    </main>
+function HelpDetail({ summary, children }: { summary: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-md border border-line bg-surface px-3 py-2 text-[12.5px] text-ink open:bg-surface-2">
+      <summary className="tb-focus flex cursor-pointer items-center justify-between gap-2 list-none font-medium">
+        <span>{summary}</span>
+        <ChevronDown className="h-3.5 w-3.5 text-muted transition group-open:rotate-180" />
+      </summary>
+      <p className="mt-2 leading-relaxed text-muted">{children}</p>
+    </details>
+  );
+}
+
+function DoneScreen({ tenantName }: { tenantName: string }) {
+  return (
+    <section className="flex flex-col items-center gap-5 py-10 text-center">
+      <div className="grid h-16 w-16 place-items-center rounded-full border border-good-100 bg-good-50 text-good-700">
+        <Check className="h-8 w-8" strokeWidth={2.4} />
+      </div>
+      <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-ink sm:text-[30px]">
+        All done
+      </h1>
+      <p className="max-w-[380px] text-[14px] leading-relaxed text-muted">
+        Thanks for completing your audio interview with {tenantName}. We'll be in touch within 5 business days.
+      </p>
+    </section>
   );
 }

@@ -87,6 +87,8 @@ export function normalizeApplicationReport(data: unknown): ApplicationReport {
     normalizeStage1Diagnostics(application.stage1_diagnostics ?? application.stage1Diagnostics) ??
     normalizeStage1Diagnostics(stage1?.diagnostics);
 
+  const formData = pickRecord(application, 'form_data', 'formData');
+
   return {
     applicationId: stableId(application, ''),
     status: pickString(application, 'status') ?? 'submitted',
@@ -97,5 +99,9 @@ export function normalizeApplicationReport(data: unknown): ApplicationReport {
     job: isRecord(jobRaw) ? normalizeJob(jobRaw) : null,
     aiReport: normalizeAiReport(aiReports, agentResults),
     transcript: data.questions_and_transcript,
+    resumeUrl: pickString(application, 'resume_blob_url', 'resumeUrl') ?? null,
+    submittedAt: pickString(application, 'submitted_at', 'submittedAt') ?? null,
+    updatedAt: pickString(application, 'updated_at', 'updatedAt') ?? null,
+    formData: formData ?? null,
   };
 }

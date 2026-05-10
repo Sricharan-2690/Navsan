@@ -2,10 +2,10 @@ import { FastifyInstance } from 'fastify';
 import {
   createJobController, listJobsController, getJobController,
   updateJobController, closeJobController, getJobCandidatesController,
-  getJobQuestionsController, getJobFiltersController
+  getJobQuestionsController, getJobFiltersController, parseJdController
 } from './jobs.controller.js';
 import { tenantContextMiddleware } from '../../middleware/tenantContext.js';
-import { authGuard } from '../../middleware/authGuard.js';
+import { authGuard, optionalAuthGuard } from '../../middleware/authGuard.js';
 
 const jobPostingBodySchema = {
   type: 'object',
@@ -138,10 +138,10 @@ export async function jobsRoutes(app: FastifyInstance) {
   }, getJobFiltersController);
 
   app.get<{ Params: { id: string } }>('/jobs/:id', {
-    preHandler: [tenantContextMiddleware],
+    preHandler: [tenantContextMiddleware, optionalAuthGuard],
     schema: {
       tags: ['Jobs'],
-      summary: 'Get a single job by ID',
+      summary: 'Get a single job by ID (recruiter projection if authenticated, public projection otherwise)',
       headers: commonHeaders,
       params: { type: 'object', properties: { id: { type: 'string', format: 'uuid', description: 'Job UUID' } }, required: ['id'] },
     }
@@ -226,6 +226,15 @@ export async function jobsRoutes(app: FastifyInstance) {
       params: { type: 'object', properties: { id: { type: 'string', format: 'uuid', description: 'Job UUID' } }, required: ['id'] },
     }
   }, getJobCandidatesController);
+
+  app.post('/jobs/parse', {
+    preHandler: [tenantContextMiddleware, authGuard],
+    schema: {
+      tags: ['Jobs'],
+      summary: 'Parse a JD (text or PDF/DOCX) into structured fields via the AI pipeline',
+      security: [{ bearerAuth: [] }, { tenantId: [] }],
+    }
+  }, parseJdController);
 
   app.get<{ Params: { id: string } }>('/jobs/:id/questions', {
     preHandler: [tenantContextMiddleware, authGuard],

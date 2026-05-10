@@ -14,35 +14,30 @@ export async function createCandidateService(db: Knex, input: CandidateInput): P
 }
 
 export async function listCandidatesService(db: Knex): Promise<any[]> {
-  // Use a subquery to get only the latest application ID per candidate
-  // to avoid duplicate candidate rows in the list.
+  // DISTINCT ON returns one row per candidate from the latest application,
+  // breaking ties on application id so the result is deterministic.
+  // Avoids duplicate candidate rows when two applications share submitted_at.
   const candidates = await db('candidates as c')
     .leftJoin(
-      db('applications')
-        .select('candidate_id')
-        .max('submitted_at as latest_sub')
-        .groupBy('candidate_id')
-        .as('latest_app'),
+      db.raw(`
+        (SELECT DISTINCT ON (candidate_id)
+           candidate_id, form_data
+         FROM applications
+         ORDER BY candidate_id, submitted_at DESC, id DESC
+        ) as latest_app
+      `),
       'c.id',
       'latest_app.candidate_id'
     )
-    .leftJoin('applications as a', function() {
-      this.on('c.id', '=', 'a.candidate_id').andOn('a.submitted_at', '=', 'latest_app.latest_sub');
-    })
-    .select(
-      'c.*',
-      'a.form_data'
-    )
+    .select('c.*', 'latest_app.form_data')
     .orderBy('c.created_at', 'desc');
 
-  // Map results to extract city from form_data
   return candidates.map(cand => {
     const formData = safeJsonParse<any>(cand.form_data, {});
     return {
       ...cand,
       current_city: formData.current_city || null,
-      // We remove the raw form_data from the candidate list to keep it lean
-      form_data: undefined 
+      form_data: undefined
     };
   });
 }

@@ -67,6 +67,10 @@ export async function getApplicationService(db: Knex, id: string): Promise<any> 
   if (!application) return null;
 
   const candidate = await db('candidates').where({ id: application.candidate_id }).first();
+  const job = await db('jobs')
+    .where({ id: application.job_id })
+    .select('id', 'title', 'department', 'location', 'status', 'match_threshold')
+    .first();
   const report = await db('ai_reports').where({ application_id: id }).first();
 
   let agentResults: any[] = [];
@@ -128,6 +132,7 @@ export async function getApplicationService(db: Knex, id: string): Promise<any> 
   return {
     application: applicationOut,
     candidate,
+    job: job ?? null,
     stage1_output: stage1Output,
     questions_and_transcript,
     stage2_output: stage2Output,

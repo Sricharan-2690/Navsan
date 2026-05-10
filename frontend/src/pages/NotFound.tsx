@@ -8,7 +8,7 @@ export function NotFound() {
       <div className="w-full max-w-xl">
         <EmptyBlock
           title="Page not found"
-          detail="The route is not part of this V2 recruiter slice."
+          detail="The route is not part of the recruiter workspace."
           action={
             <Link to="/jobs">
               <Button variant="primary">Go to jobs</Button>

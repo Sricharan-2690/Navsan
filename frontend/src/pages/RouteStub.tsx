@@ -7,7 +7,7 @@ export function RouteStub({ title }: { title: string }) {
       <div className="w-full max-w-xl">
         <EmptyBlock
           title={title}
-          detail="This route is reserved in V2 so links do not break while recruiter core is rebuilt first."
+          detail="This route is reserved so existing links do not break while the surface is being built out."
           action={<Construction className="mx-auto h-5 w-5 text-muted" />}
         />
       </div>

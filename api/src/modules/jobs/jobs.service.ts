@@ -270,3 +270,47 @@ export function formatJobResponse(job: any) {
     },
   };
 }
+
+// Strips AI thresholds, scoring weights, disqualifier rules, and pipeline counts.
+export function formatPublicJobResponse(job: any) {
+  const meta: JobMetadata = job?.job_metadata ?? {};
+  const {
+    match_threshold: _match_threshold,
+    job_metadata: _job_metadata,
+    applied_count: _applied_count,
+    evaluated_count: _evaluated_count,
+    pending_candidates_count: _pending_candidates_count,
+    skill_requirement_level: _skill_requirement_level,
+    ...publicJob
+  } = job ?? {};
+  void _match_threshold;
+  void _job_metadata;
+  void _applied_count;
+  void _evaluated_count;
+  void _pending_candidates_count;
+  void _skill_requirement_level;
+  return {
+    ...publicJob,
+    salary_range: meta.salary_range ?? null,
+    core_skills: meta.core_skills ?? null,
+    nice_to_have: meta.nice_to_have ?? null,
+    onboarding_training: meta.onboarding_training ?? null,
+    candidate_expectation: meta.candidate_expectation ?? null,
+    job_posting: {
+      role_overview: {
+        job_title: job.title,
+        department_team: job.department,
+        work_type: job.work_type,
+        employment_type: job.employment_type,
+        required_experience_years: job.required_experience_years,
+        salary_range: meta.salary_range ?? null,
+        opening_date: job.opening_date,
+        closing_date: job.closing_date,
+      },
+      onboarding_training: meta.onboarding_training ?? null,
+      core_skills: meta.core_skills ?? null,
+      nice_to_have: meta.nice_to_have ?? null,
+      candidate_expectation: meta.candidate_expectation ?? null,
+    },
+  };
+}

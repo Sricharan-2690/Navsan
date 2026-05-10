@@ -116,3 +116,57 @@ export async function authGuard(
   }
 }
 
+// Sets request.user only on a valid Bearer; never rejects, no dev mock on missing header.
+export async function optionalAuthGuard(request: FastifyRequest): Promise<void> {
+  const authHeader = request.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return;
+  }
+
+  const token = authHeader.split(' ')[1];
+
+  if (envConfig.ALLOW_DEV_AUTH && token === 'super-test') {
+    request.user = {
+      id: '33333333-3333-3333-3333-333333333330',
+      email: 'platform.admin@talentbridge.local',
+      role: 'super_admin',
+    };
+    return;
+  }
+
+  if (envConfig.ALLOW_DEV_AUTH && token === 'test') {
+    request.user = {
+      id: '33333333-3333-3333-3333-333333333331',
+      email: 'admin@navsan.com',
+      role: 'recruiter',
+    };
+    return;
+  }
+
+  try {
+    const decoded = await new Promise<any>((resolve, reject) => {
+      jwt.verify(
+        token,
+        getKey,
+        {
+          algorithms: ['RS256'],
+          audience: 'talent-bridge-api',
+        },
+        (err, payload) => {
+          if (err) return reject(err);
+          resolve(payload);
+        }
+      );
+    });
+
+    const userId = decoded.oid || decoded.sub;
+    request.user = {
+      id: userId,
+      email: decoded.preferred_username || decoded.email,
+      role: decoded.roles?.[0] || 'user',
+    };
+  } catch (error) {
+    request.log.warn({ err: (error as Error)?.message }, 'optionalAuthGuard: invalid bearer ignored');
+  }
+}
+

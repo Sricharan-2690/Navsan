@@ -20,7 +20,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # Import routers
-from .routers import health, screen, analyze
+from .routers import health, screen, analyze, parse_jd
 
 # Create FastAPI app
 app = FastAPI(
@@ -44,6 +44,7 @@ app.add_middleware(
 app.include_router(health.router, tags=["Health"])
 app.include_router(screen.router, prefix="/api/v1", tags=["Screening"])
 app.include_router(analyze.router, prefix="/api/v1", tags=["Analysis"])
+app.include_router(parse_jd.router, prefix="/api/v1", tags=["Parse"])
 
 # Add root-level aliases for backward compatibility
 app.include_router(analyze.router, prefix="", tags=["Analysis (Root)"])

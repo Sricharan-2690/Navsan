@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
-import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
-import { CandidateHero } from '@/features/candidate-portal/components/CandidateHero';
+import { ArrowUpRight, Check } from 'lucide-react';
 import { fetchApplicationStatus, type ApplicationStatusValue } from '@/features/candidate-portal/services/applyApi';
-import { ErrorBlock } from '@/shared/ui/StateBlock';
+import { ErrorBlock, LoadingBlock } from '@/shared/ui/StateBlock';
+import { Pill } from '@/shared/ui/Pill';
 import { formatDate } from '@/shared/lib/format';
 import { useTenant } from '@/features/tenant/TenantContext';
+import type { Tenant } from '@/shared/types/domain';
 
 type CandidateSafeStatus = {
   title: string;
@@ -37,7 +38,7 @@ function statusCopy(status?: ApplicationStatusValue): CandidateSafeStatus {
         title: 'Application received',
         detail: 'Your application is with the hiring team. They will contact you by email when there is an update.',
         tone: 'pending',
-        label: 'Under review',
+        label: 'Stage 1 in review',
         stageLabel: 'Resume review',
       };
     case 'awaiting_audio':
@@ -45,7 +46,7 @@ function statusCopy(status?: ApplicationStatusValue): CandidateSafeStatus {
         title: 'Next step sent by email',
         detail: 'Please use the interview link sent to your email if the hiring team invited you to continue.',
         tone: 'waiting',
-        label: 'Action requested',
+        label: 'Stage 2 invitation sent',
         stageLabel: 'Interview invitation',
       };
     case 'processing':
@@ -90,7 +91,7 @@ function statusCopy(status?: ApplicationStatusValue): CandidateSafeStatus {
       };
     default:
       return {
-        title: 'Application received',
+        title: 'Thank you for applying',
         detail: 'Your submission is on file. The hiring team will contact you by email when there is an update.',
         tone: 'pending',
         label: 'Received',
@@ -99,78 +100,119 @@ function statusCopy(status?: ApplicationStatusValue): CandidateSafeStatus {
   }
 }
 
+
+function tenantWebsiteUrl(tenant: Tenant | null): string {
+  if (!tenant) return '#';
+  const subdomain = tenant.subdomain?.trim();
+  if (subdomain) return `https://${subdomain}.talentbridge.io`;
+  return '#';
+}
+
 export function ApplicationStatusPage() {
   const { id } = useParams<{ id: string }>();
   const { tenant } = useTenant();
   const applicationId = id?.trim() ?? '';
+
   const query = useQuery({
     queryKey: ['application-status', applicationId],
     queryFn: () => fetchApplicationStatus(applicationId),
     enabled: Boolean(applicationId),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
+    refetchInterval: (q) => {
+      const status = q.state.data?.status;
       return status && TERMINAL_STATUSES.has(status) ? false : 20_000;
     },
   });
   const copy = statusCopy(query.data?.status);
+  const tenantName = tenant?.name ?? 'Careers';
+  const websiteHref = tenantWebsiteUrl(tenant);
 
   return (
-    <main className="min-h-screen bg-background">
-      <CandidateHero
-        description={copy.detail}
-        eyebrow={`${tenant?.name ?? 'Careers'} status`}
-        title={copy.title}
-        meta={applicationId ? (
-          <span className="rounded-md border border-white/15 bg-white/10 px-2 py-1 font-mono text-xs text-white">
-            {applicationId.slice(0, 36)}
-          </span>
-        ) : null}
-      />
-      <section className="relative z-10 mx-auto -mt-12 max-w-4xl px-4 pb-14 sm:px-6">
-        <div className="overflow-hidden rounded-md border border-line bg-surface shadow-[0_22px_55px_-14px_rgba(15,23,42,0.24)]">
-          <div className="border-b border-line bg-raised px-5 py-4 sm:px-8">
-            <div className="flex items-center gap-2 text-ink">
-              {copy.tone === 'success' ? <CheckCircle2 className="h-5 w-5 text-good" /> : copy.tone === 'pending' ? <Loader2 className="h-5 w-5 animate-spin text-accent" /> : <Clock className="h-5 w-5 text-warn" />}
-              <span className="text-sm font-semibold">Current status</span>
-            </div>
-            <p className="mt-1 text-xs text-muted">Hiring decisions and outcome messages are communicated by email.</p>
-          </div>
-          <div className="space-y-4 p-5 sm:p-8">
-            {!applicationId ? (
-              <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-warn">Missing application id in the URL.</p>
-            ) : null}
-            {query.isError ? <ErrorBlock message={query.error.message} onRetry={() => void query.refetch()} /> : null}
-            {query.isLoading ? (
-              <div className="flex items-center gap-2 text-sm text-muted">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Checking application status
-              </div>
-            ) : null}
-            {query.data ? (
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-md border border-line bg-raised p-4">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Status</dt>
-                  <dd className="mt-2 inline-flex rounded-sm border border-accent-line bg-accent-soft px-2 py-1 text-xs font-medium text-accent-hover">
-                    {copy.label}
-                  </dd>
-                </div>
-                <div className="rounded-md border border-line bg-raised p-4">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Current step</dt>
-                  <dd className="mt-2 font-medium text-ink">{copy.stageLabel}</dd>
-                </div>
-                <div className="rounded-md border border-line bg-raised p-4">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Last updated</dt>
-                  <dd className="mt-2 font-medium text-ink">{formatDate(query.data.updatedAt)}</dd>
-                </div>
-                <div className="rounded-md border border-line bg-raised p-4">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Next communication</dt>
-                  <dd className="mt-2 font-medium text-ink">Email from the hiring team</dd>
-                </div>
-              </dl>
-            ) : null}
-          </div>
+    <div className="min-h-screen bg-background pb-16 text-ink">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-5 py-3 text-[13px]">
+          <span className="font-semibold tracking-tight text-ink">{tenantName}</span>
+          <span className="text-muted-2">·</span>
+          <span className="text-muted">Application status</span>
         </div>
-      </section>
-    </main>
+      </header>
+
+      <main className="mx-auto w-full max-w-[640px] px-5 pt-12 sm:pt-16">
+        {!applicationId ? (
+          <div className="rounded-md border border-warn-100 bg-warn-50 px-4 py-3 text-[13px] text-warn-700">
+            Missing application id in the URL.
+          </div>
+        ) : null}
+
+        {query.isLoading ? <LoadingBlock label="Checking your application" /> : null}
+        {query.isError ? (
+          <ErrorBlock message={query.error.message} onRetry={() => void query.refetch()} />
+        ) : null}
+
+        {applicationId && !query.isError ? (
+          <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+            <div className="px-8 py-12 sm:px-14 sm:py-14">
+              <div className="flex flex-col items-center text-center">
+                <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-good-50 ring-4 ring-good-50/40">
+                  <Check className="h-6 w-6 text-good-700" strokeWidth={2.5} />
+                </span>
+                <h1 className="mt-6 text-[26px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">
+                  {copy.title}
+                </h1>
+                <p className="mt-3 max-w-md text-[14.5px] leading-6 text-muted">
+                  Our recruiter team will review your profile and get back to you within 5 business days.
+                </p>
+
+                {query.data ? (
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                    <Pill tone={copy.tone === 'success' ? 'good' : copy.tone === 'waiting' ? 'warn' : 'accent'}>
+                      {copy.label}
+                    </Pill>
+                    <span className="text-[12px] text-muted">·</span>
+                    <span className="text-[12px] text-muted">
+                      Updated {formatDate(query.data.updatedAt)}
+                    </span>
+                  </div>
+                ) : null}
+
+                <div className="mt-6 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface-2 px-3 py-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Reference</span>
+                  <span className="font-mono text-[12px] text-ink">{applicationId.slice(0, 12)}</span>
+                </div>
+              </div>
+
+              <div className="mt-10 rounded-md border border-line bg-surface-2 p-5 text-[13px] leading-relaxed text-muted">
+                <strong className="text-ink">What happens next:</strong> {copy.detail} Hiring decisions and any next-step messages
+                are communicated by email — this page never publishes outcomes.
+              </div>
+            </div>
+
+            <footer className="flex flex-col items-center gap-3 border-t border-line bg-surface-2/60 px-8 py-5 text-[13px] sm:flex-row sm:justify-between sm:px-14">
+              <a
+                href={websiteHref}
+                target="_blank"
+                rel="noreferrer"
+                className="tb-focus inline-flex items-center gap-1 font-semibold text-ink transition hover:text-accent-hover"
+              >
+                Visit {tenantName}
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href="https://www.linkedin.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="tb-focus inline-flex items-center gap-1 font-medium text-muted transition hover:text-ink"
+              >
+                Follow us on LinkedIn
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </footer>
+          </article>
+        ) : null}
+
+        <p className="mt-8 text-center text-[11.5px] text-muted">
+          © 2026 {tenantName}. Hiring decisions stay human.
+        </p>
+      </main>
+    </div>
   );
 }

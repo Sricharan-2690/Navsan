@@ -68,32 +68,32 @@ export function describeWorkflow(
   switch (phase) {
     case 'stage1_in_progress':
       return {
-        label: 'Stage 1 screening',
+        label: 'Screening resume',
         detail:
           stage1Score === null || stage1Score === undefined
             ? 'Resume screen is pending.'
-            : 'Resume did not progress to Stage 2 yet.',
+            : 'Resume has not advanced to the interview yet.',
       };
     case 'stage1_not_progressed':
       return {
-        label: 'Did not progress in Stage 1',
+        label: 'Resume below threshold',
         detail: 'Resume score did not meet the configured threshold. No recruiter decision is recorded yet.',
       };
     case 'awaiting_stage2':
       return {
-        label: 'Awaiting Stage 2',
-        detail: 'Candidate has been invited to submit audio and follow-up answers.',
+        label: 'Awaiting interview',
+        detail: 'Candidate has been invited to submit their interview audio and follow-up answers.',
       };
     case 'stage2_processing':
       if (value === 'processing_failed') {
         return {
-          label: 'Stage 2 failed',
-          detail: 'The analysis did not complete. Re-run Stage 2 after checking the upload or AI pipeline.',
+          label: 'Interview analysis failed',
+          detail: 'The AI did not finish reviewing the interview. Re-run after checking the upload or AI pipeline.',
         };
       }
       return {
-        label: 'Stage 2 processing',
-        detail: 'Audio and answers are being analyzed.',
+        label: 'Analyzing interview',
+        detail: 'Interview audio and answers are being analyzed.',
       };
     case 'ready_for_review':
       return {

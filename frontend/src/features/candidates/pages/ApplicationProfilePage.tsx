@@ -1,259 +1,262 @@
-import { useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import {
-  ArrowLeft,
-  BadgeCheck,
-  BriefcaseBusiness,
-  CheckCircle2,
-  CircleArrowRight,
-  Handshake,
-  Mail,
-  Phone,
-  Sparkles,
-  Target,
-  UsersRound,
-  XCircle,
-} from 'lucide-react';
-import { useApplicationReport, useRecruiterAction } from '@/features/candidates/hooks/useCandidates';
-import { ReportDossier } from '@/features/candidates/components/ReportDossier';
-import type { RecruiterActionType, Stage1Diagnostics } from '@/shared/types/domain';
-import { Button } from '@/shared/ui/Button';
+  useApplicationReport,
+  useEscalateToHm,
+  useRecruiterAction,
+} from '@/features/candidates/hooks/useCandidates';
+import { useApplicantSiblings } from '@/features/candidates/hooks/useApplicantSiblings';
+import {
+  availableActions,
+  availableEscalations,
+} from '@/features/candidates/utils/availableActions';
+import {
+  ConcernsCard,
+  InterviewQuestionsCard,
+  SkillsMatchCard,
+  StrengthsCard,
+} from '@/features/candidates/components/DecisionCard/ClaimColumn';
+import { ActivityPanel } from '@/features/candidates/components/DecisionCard/ActivityPanel';
+import { DecisionPanel } from '@/features/candidates/components/DecisionCard/DecisionPanel';
+import { IdentityRail } from '@/features/candidates/components/DecisionCard/IdentityRail';
+import { NotesPanel } from '@/features/candidates/components/DecisionCard/NotesPanel';
+import { deriveRecommendation } from '@/features/candidates/utils/recommendation';
+import { VerdictBanner } from '@/features/candidates/components/DecisionCard/VerdictBanner';
+import { useKeyboardShortcuts } from '@/shared/keyboard/useKeyboardShortcuts';
 import { ErrorBlock, LoadingBlock } from '@/shared/ui/StateBlock';
-import { StatusChip } from '@/shared/ui/StatusChip';
-import { formatScore } from '@/shared/lib/format';
-import { canTakeRecruiterDecision, describeWorkflow } from '@/shared/lib/workflow';
-
-function availableActions(status?: string | null): Array<{ type: RecruiterActionType; label: string; icon: React.ReactNode; variant?: 'primary' | 'danger' | 'secondary' }> {
-  const value = String(status ?? '').toLowerCase();
-  const reject = { type: 'rejected' as const, label: 'Reject', icon: <XCircle className="h-4 w-4" />, variant: 'danger' as const };
-
-  if (value === 'review_ready') {
-    return [
-      { type: 'shortlisted', label: 'Shortlist', icon: <CheckCircle2 className="h-4 w-4" />, variant: 'primary' },
-      reject,
-    ];
-  }
-  if (value === 'shortlisted') {
-    return [
-      { type: 'technical_interview', label: 'Move to technical interview', icon: <CircleArrowRight className="h-4 w-4" />, variant: 'primary' },
-      reject,
-    ];
-  }
-  if (value === 'technical_interview' || value === 'next_stage') {
-    return [
-      { type: 'hr_round', label: 'Move to HR round', icon: <UsersRound className="h-4 w-4" />, variant: 'primary' },
-      reject,
-    ];
-  }
-  if (value === 'hr_round') {
-    return [
-      { type: 'offer', label: 'Move to offer', icon: <BriefcaseBusiness className="h-4 w-4" />, variant: 'primary' },
-      reject,
-    ];
-  }
-  if (value === 'offer') {
-    return [
-      { type: 'selected', label: 'Mark selected', icon: <Handshake className="h-4 w-4" />, variant: 'primary' },
-      reject,
-    ];
-  }
-  return [];
-}
-
-function diagnosticsReason(diagnostics?: Stage1Diagnostics | null) {
-  if (!diagnostics) return 'No Stage 1 explanation was stored for this application.';
-  return diagnostics.gateReason ?? diagnostics.description ?? 'Stage 1 completed without a detailed explanation.';
-}
-
-function stageScoreTone(score?: number | null) {
-  if (score === null || score === undefined) return 'bg-slate-200';
-  if (score >= 75) return 'bg-good';
-  if (score >= 55) return 'bg-warn';
-  return 'bg-bad';
-}
+import { canTakeRecruiterDecision } from '@/shared/lib/workflow';
+import type { RecruiterActionType } from '@/shared/types/domain';
 
 export function ApplicationProfilePage() {
   const { jobId, applicationId } = useParams();
-  const [reason, setReason] = useState('');
+  const navigate = useNavigate();
   const reportQuery = useApplicationReport(applicationId);
   const actionMutation = useRecruiterAction(applicationId ?? '');
+  const escalateMutation = useEscalateToHm(applicationId ?? '');
+  const siblings = useApplicantSiblings(jobId, applicationId);
 
-  if (!jobId || !applicationId) return <Navigate to="/jobs" replace />;
+  const [decision, setDecision] = useState<RecruiterActionType | null>(null);
+  const [note, setNote] = useState('');
+  const [escalateOpen, setEscalateOpen] = useState(false);
+  const [escalateSuccess, setEscalateSuccess] = useState(false);
+
+  useEffect(() => {
+    setDecision(null);
+    setNote('');
+    setEscalateOpen(false);
+    setEscalateSuccess(false);
+  }, [applicationId]);
+
+  useEffect(() => {
+    if (!escalateSuccess) return;
+    const t = setTimeout(() => setEscalateSuccess(false), 4000);
+    return () => clearTimeout(t);
+  }, [escalateSuccess]);
+
+  const goBack = () => {
+    if (jobId) navigate(`/jobs/${jobId}`);
+    else navigate('/queue');
+  };
+
+  const goNext = () => {
+    if (siblings.next) navigate(`/jobs/${jobId}/candidates/${siblings.next.applicationId}`);
+    else goBack();
+  };
+
+  const goPrev = () => {
+    if (siblings.prev) navigate(`/jobs/${jobId}/candidates/${siblings.prev.applicationId}`);
+  };
+
+  const openFullReport = () => {
+    if (jobId && applicationId) navigate(`/jobs/${jobId}/candidates/${applicationId}/report`);
+  };
 
   const report = reportQuery.data;
+  const recommendation = deriveRecommendation(report?.aiReport ?? null);
   const decisionAllowed = canTakeRecruiterDecision(report?.status);
-  const actions = availableActions(report?.status);
+  const actionsForStatus = useMemo(() => availableActions(report?.status), [report?.status]);
+  const escalationsForStatus = useMemo(() => availableEscalations(report?.status), [report?.status]);
+  const allowedKeys = useMemo(
+    () => new Set(actionsForStatus.map((a) => a.hotkey).filter((h): h is string => Boolean(h))),
+    [actionsForStatus],
+  );
+  const allowedKeysSig = useMemo(() => [...allowedKeys].sort().join(','), [allowedKeys]);
+  const escalationAllowed = escalationsForStatus.length > 0;
 
-  function submitAction(action: RecruiterActionType) {
-    actionMutation.mutate({ action, reason });
+  function handleConfirm() {
+    if (!decision) return;
+    const targetPath = siblings.next
+      ? `/jobs/${jobId}/candidates/${siblings.next.applicationId}`
+      : jobId
+        ? `/jobs/${jobId}`
+        : '/queue';
+    actionMutation.mutate(
+      { action: decision, reason: note.trim() || undefined },
+      { onSuccess: () => navigate(targetPath) },
+    );
   }
 
+  function handleEscalate(escalateNote: string) {
+    escalateMutation.mutate(
+      { target: 'hiring_manager', note: escalateNote.trim() || undefined },
+      {
+        onSuccess: () => {
+          setEscalateOpen(false);
+          setEscalateSuccess(true);
+        },
+      },
+    );
+  }
+
+  useKeyboardShortcuts(
+    {
+      Escape: () => goBack(),
+      e: () => { if (allowedKeys.has('e')) setDecision('technical_interview'); },
+      s: () => { if (allowedKeys.has('s')) setDecision('shortlisted'); },
+      r: () => { if (allowedKeys.has('r')) setDecision('rejected'); },
+      h: () => { if (allowedKeys.has('h')) setDecision('hr_round'); },
+      o: () => { if (allowedKeys.has('o')) setDecision('offer'); },
+      a: () => { if (allowedKeys.has('a')) setDecision('selected'); },
+      m: () => { if (escalationAllowed) setEscalateOpen(true); },
+      'Shift+ArrowRight': (e) => {
+        e.preventDefault();
+        if (decision) handleConfirm();
+        else goNext();
+      },
+      'Shift+ArrowLeft': (e) => {
+        e.preventDefault();
+        goPrev();
+      },
+    },
+    [decision, note, allowedKeysSig, applicationId, siblings.next?.applicationId, siblings.prev?.applicationId, escalationAllowed],
+  );
+
+  if (!jobId || !applicationId) return <Navigate to="/queue" replace />;
+  if (reportQuery.isLoading) return <LoadingBlock label="Loading candidate report" />;
+  if (reportQuery.isError)
+    return <ErrorBlock message={reportQuery.error.message} onRetry={() => void reportQuery.refetch()} />;
+  if (!report) return null;
+
   return (
-    <section className="pb-8">
-      <div className="mb-4">
-        <Link className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-muted transition hover:text-ink" to={`/jobs/${jobId}`}>
-          <ArrowLeft className="h-4 w-4" />
-          Role candidates
+    <div className="mx-auto max-w-[1440px] px-6 pb-16 pt-6">
+      <div className="mb-5 flex items-center gap-3 text-[13px]">
+        <Link
+          to={`/jobs/${jobId}`}
+          className="tb-focus inline-flex items-center gap-1.5 text-muted hover:text-ink"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {report.job?.title ?? 'Back to role'}
         </Link>
+        <span className="text-muted-2">·</span>
+        <span className="font-medium text-ink">{report.candidate?.name ?? 'Candidate'}</span>
+        <div className="flex-1" />
+        {siblings.total > 0 && (
+          <span className="font-mono text-[11.5px] text-muted">
+            {siblings.position} / {siblings.total}
+          </span>
+        )}
+        <div className="flex gap-1">
+          <button
+            type="button"
+            onClick={goPrev}
+            disabled={!siblings.prev}
+            title="Previous (⇧←)"
+            aria-label="Previous candidate"
+            className="tb-focus inline-flex h-7 w-7 items-center justify-center rounded border border-line bg-surface text-muted transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            onClick={goNext}
+            disabled={!siblings.next}
+            title="Next (⇧→)"
+            aria-label="Next candidate"
+            className="tb-focus inline-flex h-7 w-7 items-center justify-center rounded border border-line bg-surface text-muted transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            →
+          </button>
+        </div>
       </div>
-      {reportQuery.isLoading ? <LoadingBlock label="Loading candidate report" /> : null}
-      {reportQuery.isError ? <ErrorBlock message={reportQuery.error.message} onRetry={() => void reportQuery.refetch()} /> : null}
-      {report ? (
-        <>
-          <header className="mb-5 overflow-hidden rounded-[22px] border border-line bg-[linear-gradient(135deg,#ffffff_0%,#fff7ed_48%,#eff6ff_100%)] shadow-[0_24px_70px_-52px_rgba(15,23,42,0.75)]">
-            <div className="grid gap-5 p-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-accent-line bg-white/75 px-3 py-1 text-xs font-bold uppercase tracking-wide text-accent-hover">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Candidate dossier
-                  </span>
-                  <StatusChip value={report.status} />
-                </div>
-                <h1 className="mt-4 text-3xl font-semibold tracking-tight text-ink">{report.candidate?.name ?? 'Candidate report'}</h1>
-                <div className="mt-3 flex flex-wrap gap-2 text-sm text-muted">
-                  {report.candidate?.email ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/70 px-3 py-1">
-                      <Mail className="h-3.5 w-3.5" />
-                      {report.candidate.email}
-                    </span>
-                  ) : null}
-                  {report.candidate?.phone ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/70 px-3 py-1">
-                      <Phone className="h-3.5 w-3.5" />
-                      {report.candidate.phone}
-                    </span>
-                  ) : null}
-                  {report.job?.title ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/70 px-3 py-1">
-                      <BriefcaseBusiness className="h-3.5 w-3.5" />
-                      {report.job.title}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-4 max-w-3xl text-sm leading-6 text-muted">
-                  {describeWorkflow(report.status, report.stage1Score).detail}
-                </p>
-                <div className="mt-4 rounded-xl border border-white/75 bg-white/70 p-3 text-sm text-muted">
-                  <span className="font-semibold text-ink">Human decision guardrail:</span> AI evidence is advisory. Every shortlist, rejection, interview, offer, and selection remains a recruiter action.
-                </div>
-              </div>
-              <dl className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
-                {[
-                  ['Stage 1', formatScore(report.stage1Score), report.stage1Score],
-                  ['Overall', formatScore(report.aiReport?.overallScore), report.aiReport?.overallScore],
-                  ['Confidence', report.aiReport?.confidenceLevel ?? 'Pending', null],
-                ].map(([label, value, score]) => (
-                  <div className="rounded-xl border border-white/75 bg-white/80 p-3 shadow-sm" key={String(label)}>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</dt>
-                    <dd className="mt-2 text-2xl font-bold text-ink">{value}</dd>
-                    {typeof score === 'number' ? (
-                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
-                        <div className={`h-full rounded-full ${stageScoreTone(score)}`} style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </header>
 
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="space-y-6">
-              <section className="rounded-[18px] border border-line bg-surface p-5 shadow-[0_16px_46px_-44px_rgba(15,23,42,0.75)]">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent-line bg-accent-soft text-accent-hover">
-                        <Target className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold uppercase tracking-wide text-muted">Resume gate</div>
-                        <h2 className="text-lg font-semibold text-ink">Stage 1 screening</h2>
-                      </div>
-                    </div>
-                    <p className="mt-2 text-sm leading-6 text-muted">
-                      {diagnosticsReason(report.stage1Diagnostics)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-line bg-raised px-4 py-3 text-right">
-                    <div className="text-xs text-muted">Threshold</div>
-                    <div className="text-lg font-semibold text-ink">{formatScore(report.stage1Diagnostics?.threshold)}</div>
-                  </div>
-                </div>
-                {report.stage1Diagnostics ? (
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-muted">Matched skills</div>
-                      <p className="mt-2 text-sm leading-6 text-emerald-950">
-                        {report.stage1Diagnostics.matchedSkills.length
-                          ? report.stage1Diagnostics.matchedSkills.join(', ')
-                          : 'No matched required skills were reported.'}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-amber-100 bg-amber-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-muted">Missing skills</div>
-                      <p className="mt-2 text-sm leading-6 text-amber-950">
-                        {report.stage1Diagnostics.missingSkills.length
-                          ? report.stage1Diagnostics.missingSkills.join(', ')
-                          : 'No missing skills were reported.'}
-                      </p>
-                    </div>
-                  </div>
-                ) : null}
-              </section>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)_320px]">
+        <div className="lg:sticky lg:top-6 lg:self-start">
+          <IdentityRail report={report} />
+        </div>
 
-              <ReportDossier report={report.aiReport} />
-            </div>
+        <main className="flex min-w-0 flex-col gap-5">
+          <VerdictBanner
+            report={report}
+            recommendation={recommendation}
+            onOpenReport={report.aiReport ? openFullReport : undefined}
+          />
 
-            <aside className="sticky top-5 h-max rounded-[18px] border border-line bg-surface p-5 shadow-[0_18px_50px_-46px_rgba(15,23,42,0.75)]">
-              <h2 className="text-lg font-semibold text-ink">Hiring decision</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                {decisionAllowed
-                  ? 'Advance the candidate through the named hiring stages. AI remains advisory; each move is a recruiter decision.'
-                  : report.status === 'selected'
-                    ? 'Candidate has reached the selected outcome.'
-                    : report.status === 'rejected'
-                      ? 'Candidate has been rejected by recruiter decision.'
-                      : 'Pipeline actions unlock only after Stage 2 finishes and the full report is ready.'}
+          {report.aiReport ? (
+            <>
+              <SkillsMatchCard diagnostics={report.stage1Diagnostics} />
+              <StrengthsCard report={report.aiReport} />
+              <ConcernsCard report={report.aiReport} />
+              <InterviewQuestionsCard report={report.aiReport} />
+            </>
+          ) : (
+            <div className="rounded-md border border-line bg-surface p-6">
+              <h3 className="text-[14px] font-semibold text-ink">Analyzing the interview</h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                The AI is still reviewing this candidate's interview. Decisions unlock once it's done.
               </p>
-              <div className="mt-4 rounded-xl border border-line bg-raised p-3">
-                <div className="flex items-start gap-2 text-sm font-semibold text-ink">
-                  <BadgeCheck className="h-4 w-4 text-muted" />
-                  <span>Review ready → Shortlisted → Technical interview → HR round → Offer → Selected</span>
-                </div>
-              </div>
-              <label className="mt-4 block">
-                <span className="text-sm font-medium text-ink">Decision note</span>
-                <span className="mt-1 block text-xs leading-5 text-muted">
-                  Optional internal rationale. This is saved with the recruiter action and is not shown to the candidate.
-                </span>
-                <textarea
-                  className="mt-2 min-h-28 w-full rounded-md border border-line px-3 py-2 text-sm outline-none transition placeholder:text-muted focus:border-accent"
-                  disabled={!decisionAllowed}
-                  onChange={(event) => setReason(event.target.value)}
-                  placeholder="Example: Strong system design signal, but validate Kubernetes ownership in technical round."
-                  value={reason}
-                />
-              </label>
-              {actionMutation.isError ? <p className="mt-3 text-sm text-bad">{actionMutation.error.message}</p> : null}
-              <div className="mt-4 grid gap-2">
-                {actions.map((action) => (
-                  <Button
-                    disabled={!decisionAllowed || actionMutation.isPending}
-                    icon={action.icon}
-                    key={action.type}
-                    onClick={() => submitAction(action.type)}
-                    variant={action.variant}
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-              </div>
-            </aside>
-          </div>
-        </>
-      ) : null}
-    </section>
+            </div>
+          )}
+        </main>
+
+        <div className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+          {decisionAllowed ? (
+            <DecisionPanel
+              status={report.status}
+              suggestedAction={recommendation.suggestedAction}
+              decision={decision}
+              setDecision={setDecision}
+              note={note}
+              setNote={setNote}
+              onConfirm={handleConfirm}
+              isPending={actionMutation.isPending}
+              onEscalate={handleEscalate}
+              isEscalating={escalateMutation.isPending}
+              escalateOpen={escalateOpen}
+              setEscalateOpen={setEscalateOpen}
+            />
+          ) : (
+            <section className="rounded-md border border-line bg-surface p-4 text-[12.5px] text-muted">
+              No recruiter decision available for this status.
+            </section>
+          )}
+
+          <NotesPanel applicationId={applicationId} />
+          <ActivityPanel report={report} />
+        </div>
+      </div>
+
+      {actionMutation.isError && (
+        <div className="fixed bottom-6 left-6 z-20 max-w-md rounded-md border border-bad-100 bg-bad-50 px-4 py-3 text-[13px] text-bad-700 shadow-lg">
+          {actionMutation.error.message}
+        </div>
+      )}
+
+      {escalateMutation.isError && (
+        <div className="fixed bottom-6 left-6 z-20 max-w-md rounded-md border border-bad-100 bg-bad-50 px-4 py-3 text-[13px] text-bad-700 shadow-lg">
+          Could not escalate: {escalateMutation.error.message}
+        </div>
+      )}
+
+      {escalateSuccess && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-6 z-20 max-w-md rounded-md border border-good-100 bg-good-50 px-4 py-3 text-[13px] text-good-700 shadow-lg"
+        >
+          Sent to hiring manager.
+        </div>
+      )}
+    </div>
   );
 }

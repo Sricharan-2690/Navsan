@@ -1,38 +1,52 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, FileText, Loader2, UploadCloud } from 'lucide-react';
-import { CandidateHero } from '@/features/candidate-portal/components/CandidateHero';
-import { CandidateField, CandidateInput, CandidateSelect } from '@/features/candidate-portal/components/FormControls';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { FileText, Loader2, UploadCloud } from 'lucide-react';
 import {
   fetchPublicJob,
   submitExternalApply,
   validateApplyPayload,
-  type ExternalApplyFormDataJson,
   type ExternalApplyPayload,
-  type ExternalApplySkill,
 } from '@/features/candidate-portal/services/applyApi';
-import { Button } from '@/shared/ui/Button';
-import { EmptyBlock, ErrorBlock } from '@/shared/ui/StateBlock';
-import { formatDate } from '@/shared/lib/format';
 import { useTenant } from '@/features/tenant/TenantContext';
+import { Pill } from '@/shared/ui/Pill';
+import { ToneBanner } from '@/shared/ui/ToneBanner';
+import { ErrorBlock, LoadingBlock } from '@/shared/ui/StateBlock';
 import { cn } from '@/shared/ui/cn';
 
-type ApplyStep = 'contact' | 'profile' | 'resume' | 'details' | 'consent' | 'review';
+const NOTICE_VERSION = '1.0';
+const RESUME_MAX_BYTES = 5 * 1024 * 1024;
 
-const steps: Array<{ id: ApplyStep; label: string; hint: string }> = [
-  { id: 'contact', label: 'Contact', hint: 'How the team reaches you' },
-  { id: 'profile', label: 'Profile', hint: 'Location and links' },
-  { id: 'resume', label: 'Resume', hint: 'Upload your CV' },
-  { id: 'details', label: 'Experience', hint: 'Role and availability' },
-  { id: 'consent', label: 'Consent', hint: 'Privacy and declarations' },
-  { id: 'review', label: 'Review', hint: 'Confirm and submit' },
+const QUALIFICATION_OPTIONS = ['High school', 'Diploma', 'Bachelor’s', 'Master’s', 'PhD', 'Other'];
+const NOTICE_PERIOD_OPTIONS = ['Immediate', '15 days', '30 days', '60 days', '90 days', 'Other'];
+const RELOCATION_OPTIONS = [
+  { value: 'open to relocate', label: 'Open to relocate' },
+  { value: 'open to discuss', label: 'Open to discuss' },
+  { value: 'not relocating', label: 'Not relocating' },
+  { value: 'already in city', label: 'Already in city' },
 ];
 
-const NOTICE_VERSION = '1.0';
+function isValidEmail(value: string): boolean {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
+}
 
-function isValidUrl(value: string): boolean {
-  if (!value.trim()) return true;
+function isLikelyPhone(value: string): boolean {
+  const digits = value.replace(/\D/g, '');
+  return digits.length >= 8 && digits.length <= 15;
+}
+
+function isLinkedinUrl(value: string): boolean {
+  if (!value.trim()) return false;
+  try {
+    const url = new URL(value.trim());
+    return (url.protocol === 'http:' || url.protocol === 'https:') && /linkedin\.com/i.test(url.host);
+  } catch {
+    return false;
+  }
+}
+
+function isHttpUrl(value: string): boolean {
+  if (!value.trim()) return false;
   try {
     const url = new URL(value.trim());
     return url.protocol === 'http:' || url.protocol === 'https:';
@@ -41,483 +55,597 @@ function isValidUrl(value: string): boolean {
   }
 }
 
-function isLikelyPhone(value: string): boolean {
-  const digits = value.replace(/\D/g, '');
-  return digits.length >= 8 && digits.length <= 15;
+function isPositiveNumber(value: string): boolean {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0;
 }
 
-function newSkill(skillName = ''): ExternalApplySkill {
-  return { skill_name: skillName, proficiency_level: 'Intermediate' };
+function safeNumber(value: string): number {
+  const trimmed = value.trim();
+  if (!trimmed) return 0;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function deriveCountryFromLocation(location?: string): string {
+  if (!location) return 'India';
+  const trimmed = location.trim();
+  if (!trimmed) return 'India';
+  const parts = trimmed.split(',').map((p) => p.trim()).filter(Boolean);
+  return parts[parts.length - 1] || 'India';
 }
 
 export function ExternalApplyPage() {
   const { jobId } = useParams<{ jobId: string }>();
+  const navigate = useNavigate();
   const { tenant } = useTenant();
   const resolvedJobId = jobId?.trim() ?? '';
-  const [stepIndex, setStepIndex] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [submittedApplicationId, setSubmittedApplicationId] = useState<string | null>(null);
-  const hydratedSkillSignature = useRef('');
 
+  const jobQuery = useQuery({
+    queryKey: ['public-jobs', resolvedJobId],
+    queryFn: () => fetchPublicJob(resolvedJobId),
+    enabled: Boolean(resolvedJobId),
+  });
+
+  const [resume, setResume] = useState<File | null>(null);
+  const [resumeError, setResumeError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [preferredName, setPreferredName] = useState('');
-  const [currentCity, setCurrentCity] = useState('');
-  const [relocationStatus, setRelocationStatus] = useState('open to discuss');
-  const [linkedinUrl, setLinkedinUrl] = useState('');
-  const [portfolioUrl, setPortfolioUrl] = useState('');
-  const [resume, setResume] = useState<File | null>(null);
+  const [linkedin, setLinkedin] = useState('');
+  const [city, setCity] = useState('');
   const [yearsExperience, setYearsExperience] = useState('');
   const [currentRole, setCurrentRole] = useState('');
-  const [highestQualification, setHighestQualification] = useState('');
+  const [qualification, setQualification] = useState('');
   const [noticePeriod, setNoticePeriod] = useState('');
-  const [earliestStartDate, setEarliestStartDate] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [relocationStatus, setRelocationStatus] = useState('');
   const [expectedCtc, setExpectedCtc] = useState('');
   const [currentCtc, setCurrentCtc] = useState('');
-  const [workAuthStatus, setWorkAuthStatus] = useState(true);
-  const [visaSponsorshipNeeded, setVisaSponsorshipNeeded] = useState(false);
-  const [futureOpportunitiesConsent, setFutureOpportunitiesConsent] = useState(false);
-  const [dataProcessingConsent, setDataProcessingConsent] = useState(false);
-  const [accuracyDeclaration, setAccuracyDeclaration] = useState(false);
-  const [privacyNoticeSeen, setPrivacyNoticeSeen] = useState(false);
-  const [skills, setSkills] = useState<ExternalApplySkill[]>([newSkill()]);
+  const [workAuth, setWorkAuth] = useState<boolean | null>(null);
+  const [visaSponsorship, setVisaSponsorship] = useState<boolean | null>(null);
+  const [portfolioUrl, setPortfolioUrl] = useState('');
+  const [futureOpportunities, setFutureOpportunities] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [accuracy, setAccuracy] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const jobQuery = useQuery({
-    queryKey: ['public-job', resolvedJobId],
-    queryFn: () => fetchPublicJob(resolvedJobId),
-    enabled: Boolean(resolvedJobId),
-    retry: false,
-  });
-
-  const jobSkills = useMemo(() => jobQuery.data?.coreSkills ?? [], [jobQuery.data?.coreSkills]);
-  const skillSignature = jobSkills.join('|');
-
-  useEffect(() => {
-    if (!skillSignature || hydratedSkillSignature.current === skillSignature) return;
-    setSkills(jobSkills.map(newSkill));
-    hydratedSkillSignature.current = skillSignature;
-  }, [jobSkills, skillSignature]);
-
-  const mutation = useMutation({
+  const submitMutation = useMutation({
     mutationFn: submitExternalApply,
-    onSuccess: (result) => {
-      setSubmittedApplicationId(result.applicationId ?? null);
+    onSuccess: (response) => {
+      if (response.applicationId) navigate(`/applications/${response.applicationId}/status`);
+      else navigate('/');
     },
+    onError: (e: Error) => setError(e.message),
   });
 
-  function formData(): ExternalApplyFormDataJson {
-    return {
-      preferred_name: preferredName.trim(),
-      current_city: currentCity.trim(),
-      relocation_status: relocationStatus,
-      linkedin_url: linkedinUrl.trim(),
-      portfolio_url: portfolioUrl.trim(),
-      future_opportunities_consent: futureOpportunitiesConsent,
-      years_of_experience: Number.parseFloat(yearsExperience) || 0,
-      current_role: currentRole.trim(),
-      highest_qualification: highestQualification.trim(),
-      notice_period: noticePeriod,
-      earliest_start_date: earliestStartDate || undefined,
-      expected_ctc: Number.parseFloat(expectedCtc) || 0,
-      current_ctc: Number.parseFloat(currentCtc) || 0,
-      work_auth_status: workAuthStatus,
-      visa_sponsorship_needed: visaSponsorshipNeeded,
-      has_relative: false,
-      has_non_compete: false,
-      other_conflict: false,
-      skills: skills.filter((skill) => skill.skill_name.trim()),
-      data_processing_consent: dataProcessingConsent,
-      accuracy_declaration: accuracyDeclaration,
-      privacy_notice_seen: privacyNoticeSeen,
-      privacy_notice_version: NOTICE_VERSION,
-      privacy_notice_seen_at: new Date().toISOString(),
-    };
+  if (!resolvedJobId) return <Navigate to="/" replace />;
+  if (jobQuery.isLoading) return <LoadingBlock label="Loading role" />;
+  if (jobQuery.isError)
+    return <ErrorBlock message={jobQuery.error.message} onRetry={() => void jobQuery.refetch()} />;
+  if (!jobQuery.data) return null;
+
+  const job = jobQuery.data;
+  const currency = (job.salaryRange?.currency ?? '').trim() || 'INR';
+  const country = deriveCountryFromLocation(job.location);
+
+  const errs = {
+    resume: !resume ? 'Please attach your resume.' : null,
+    name: !name.trim() ? 'Required' : null,
+    email: !email.trim() ? 'Required' : !isValidEmail(email) ? 'Invalid email' : null,
+    phone: !phone.trim() ? 'Required' : !isLikelyPhone(phone) ? 'Invalid phone' : null,
+    linkedin: !linkedin.trim() ? 'Required' : !isLinkedinUrl(linkedin) ? 'Must be a linkedin.com URL' : null,
+    city: !city.trim() ? 'Required' : null,
+    currentRole: !currentRole.trim() ? 'Required' : null,
+    qualification: !qualification ? 'Required' : null,
+    noticePeriod: !noticePeriod ? 'Required' : null,
+    startDate: !startDate ? 'Required' : null,
+    relocationStatus: !relocationStatus ? 'Required' : null,
+    expectedCtc: expectedCtc.trim() && !isPositiveNumber(expectedCtc) ? 'Enter a positive amount' : null,
+    currentCtc: currentCtc.trim() && !isPositiveNumber(currentCtc) ? 'Enter a positive amount' : null,
+    workAuth: workAuth === null ? 'Please answer' : null,
+    visaSponsorship: visaSponsorship === null ? 'Please answer' : null,
+    portfolioUrl: portfolioUrl.trim() && !isHttpUrl(portfolioUrl) ? 'Enter a valid URL' : null,
+    consent: !consent ? 'Required to submit' : null,
+    accuracy: !accuracy ? 'Required to submit' : null,
+  };
+  const isInvalid = Object.values(errs).some(Boolean);
+
+  function pickResume(file: File | null) {
+    setResumeError(null);
+    if (!file) {
+      setResume(null);
+      return;
+    }
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      setResumeError('Please upload a PDF resume.');
+      return;
+    }
+    if (file.size > RESUME_MAX_BYTES) {
+      setResumeError('Resume must be 5 MB or smaller.');
+      return;
+    }
+    setResume(file);
   }
 
-  function payload(): ExternalApplyPayload | null {
-    if (!resume) return null;
-    return {
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setShowErrors(true);
+    setError(null);
+    if (isInvalid || !resume) return;
+
+    const payload: ExternalApplyPayload = {
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
       job_id: resolvedJobId,
-      recaptcha_token: import.meta.env.VITE_APPLY_RECAPTCHA_TOKEN?.trim() || 'test_token',
+      recaptcha_token: 'public-apply',
       resume,
-      form_data: formData(),
+      form_data: {
+        preferred_name: name.trim(),
+        current_city: city.trim(),
+        relocation_status: relocationStatus,
+        linkedin_url: linkedin.trim(),
+        portfolio_url: portfolioUrl.trim(),
+        future_opportunities_consent: futureOpportunities,
+        years_of_experience: safeNumber(yearsExperience),
+        current_role: currentRole.trim(),
+        highest_qualification: qualification,
+        notice_period: noticePeriod,
+        earliest_start_date: startDate,
+        expected_ctc: safeNumber(expectedCtc),
+        current_ctc: safeNumber(currentCtc),
+        work_auth_status: workAuth === true,
+        visa_sponsorship_needed: visaSponsorship === true,
+        has_relative: false,
+        has_non_compete: false,
+        other_conflict: false,
+        skills: [],
+        data_processing_consent: consent,
+        accuracy_declaration: accuracy,
+        privacy_notice_seen: true,
+        privacy_notice_version: NOTICE_VERSION,
+        privacy_notice_seen_at: new Date().toISOString(),
+      },
     };
-  }
 
-  function validateStep(target: ApplyStep): string | null {
-    if (target === 'contact') {
-      if (!name.trim()) return 'Please enter your full name.';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Please enter a valid email address.';
-      if (!isLikelyPhone(phone)) return 'Please enter a valid phone number.';
-    }
-    if (target === 'profile') {
-      if (!preferredName.trim()) return 'Please enter your preferred name.';
-      if (!currentCity.trim()) return 'Please enter your current city.';
-      if (!linkedinUrl.trim() || !isValidUrl(linkedinUrl) || !/linkedin\.com/i.test(linkedinUrl)) {
-        return 'Please enter a valid LinkedIn profile URL.';
-      }
-      if (portfolioUrl.trim() && !isValidUrl(portfolioUrl)) return 'Please enter a valid portfolio URL or leave it blank.';
-    }
-    if (target === 'resume' && (!resume || resume.size === 0)) return 'Please upload your resume.';
-    if (target === 'details') {
-      if (!yearsExperience.trim() || Number.parseFloat(yearsExperience) < 0) return 'Please enter valid years of experience.';
-      if (!currentRole.trim()) return 'Please enter your current role.';
-      if (!highestQualification.trim()) return 'Please select your highest qualification.';
-      if (!noticePeriod.trim()) return 'Please select your notice period.';
-      if (!earliestStartDate.trim()) return 'Please select your earliest start date.';
-    }
-    if (target === 'consent' && (!dataProcessingConsent || !accuracyDeclaration || !privacyNoticeSeen)) {
-      return 'Please confirm all required consent declarations.';
-    }
-    return null;
-  }
-
-  function validateBefore(targetIndex: number): boolean {
-    for (let index = 0; index < targetIndex; index += 1) {
-      const message = validateStep(steps[index].id);
-      if (message) {
-        setStepIndex(index);
-        setError(message);
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function goNext() {
-    const message = validateStep(steps[stepIndex].id);
-    if (message) {
-      setError(message);
-      return;
-    }
-    setError(null);
-    setStepIndex((index) => Math.min(index + 1, steps.length - 1));
-  }
-
-  function submit() {
-    if (!resolvedJobId) {
-      setError('Missing job id. Please use the apply link shared by the hiring team.');
-      return;
-    }
-    if (jobQuery.data?.status === 'closed') {
-      setError('This role is closed to new applications.');
-      return;
-    }
-    if (!validateBefore(steps.length - 1)) return;
-    const nextPayload = payload();
-    if (!nextPayload) {
-      setError('Please upload your resume.');
-      setStepIndex(2);
-      return;
-    }
-    const validation = validateApplyPayload(nextPayload);
+    const validation = validateApplyPayload(payload);
     if (validation) {
       setError(validation);
       return;
     }
-    setError(null);
-    mutation.mutate(nextPayload);
-  }
-
-  if (submittedApplicationId || mutation.isSuccess) {
-    return (
-      <main className="min-h-screen bg-background">
-        <CandidateHero
-          description="Your application has been received securely. The hiring team will contact you if the role is a strong match."
-          eyebrow={`${tenant?.name ?? 'Careers'} application`}
-          title="Application received"
-          meta={submittedApplicationId ? (
-            <Link className="inline-flex rounded-md border border-white/20 bg-white/10 px-3 py-2 text-sm font-medium text-white" to={`/applications/${submittedApplicationId}/status`}>
-              Track application status
-            </Link>
-          ) : null}
-        />
-      </main>
-    );
+    submitMutation.mutate(payload);
   }
 
   return (
-    <main className="min-h-screen bg-background">
-      <CandidateHero
-        description="Complete the steps below with accurate information. Your data is handled confidentially and reviewed by people, with AI used only to support assessment."
-        eyebrow={`${tenant?.name ?? 'Careers'} application`}
-        title={jobQuery.data?.title ?? 'Apply for this role'}
-        meta={jobQuery.data ? (
-          <div className="flex flex-wrap gap-2 text-sm text-slate-200">
-            <span className="rounded-md border border-white/15 bg-white/10 px-2 py-1">{jobQuery.data.department}</span>
-            <span className="rounded-md border border-white/15 bg-white/10 px-2 py-1">{jobQuery.data.workType ?? jobQuery.data.location}</span>
-            <span className="rounded-md border border-white/15 bg-white/10 px-2 py-1">Closes {formatDate(jobQuery.data.closingDate)}</span>
-          </div>
-        ) : null}
-      />
-
-      {jobQuery.data?.status === 'closed' ? (
-        <section className="relative z-10 mx-auto -mt-14 max-w-5xl px-4 pb-14 sm:px-6">
-          <div className="rounded-md border border-line bg-surface p-6 shadow-[0_22px_55px_-14px_rgba(15,23,42,0.24)]">
-            <EmptyBlock
-              title="This role is closed"
-              detail="The hiring team is no longer accepting new applications for this opening."
-            />
-          </div>
-        </section>
-      ) : null}
-
-      {jobQuery.data?.status !== 'closed' ? (
-      <section className="relative z-10 mx-auto -mt-14 max-w-5xl px-4 pb-14 sm:px-6">
-        <div className="overflow-hidden rounded-md border border-line bg-surface shadow-[0_22px_55px_-14px_rgba(15,23,42,0.24)]">
-          <div className="border-b border-line bg-raised px-5 py-5 sm:px-8">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 className="text-xl font-semibold text-ink">Application form</h2>
-                <p className="mt-1 text-sm text-muted">Required fields are marked with <span className="text-bad">*</span></p>
-              </div>
-              <p className="text-sm font-medium text-muted">Step {stepIndex + 1} / {steps.length}</p>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {steps.map((item, index) => (
-                <button
-                  className={cn(
-                    'rounded-md border px-2.5 py-1.5 text-xs font-medium transition',
-                    index === stepIndex && 'border-accent bg-accent text-accent-ink',
-                    index < stepIndex && 'border-line bg-white text-ink hover:bg-accent-soft',
-                    index > stepIndex && 'cursor-not-allowed border-line bg-surface text-muted',
-                  )}
-                  disabled={index > stepIndex}
-                  key={item.id}
-                  onClick={() => {
-                    if (index <= stepIndex) {
-                      setError(null);
-                      setStepIndex(index);
-                    }
-                  }}
-                  type="button"
-                >
-                  {index + 1}. {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-5 sm:p-8">
-            {jobQuery.isError ? <div className="mb-4"><ErrorBlock message={jobQuery.error.message} onRetry={() => void jobQuery.refetch()} /></div> : null}
-            {jobQuery.isLoading ? (
-              <div className="mb-4 flex items-center gap-2 text-sm text-muted">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading role details
-              </div>
-            ) : null}
-            {error ? (
-              <p className="mb-4 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-warn">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                {error}
-              </p>
-            ) : null}
-            {mutation.isError ? <div className="mb-4"><ErrorBlock message={mutation.error.message} /></div> : null}
-
-            {steps[stepIndex].id === 'contact' ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <CandidateField label="Full name" required>
-                  <CandidateInput autoComplete="name" onChange={(event) => setName(event.target.value)} placeholder="Neha Verma" value={name} />
-                </CandidateField>
-                <CandidateField label="Email" required>
-                  <CandidateInput autoComplete="email" onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" type="email" value={email} />
-                </CandidateField>
-                <CandidateField label="Phone" required>
-                  <CandidateInput autoComplete="tel" inputMode="tel" onChange={(event) => setPhone(event.target.value)} placeholder="9123456780" value={phone} />
-                </CandidateField>
-              </div>
-            ) : null}
-
-            {steps[stepIndex].id === 'profile' ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <CandidateField label="Preferred name" required>
-                  <CandidateInput onChange={(event) => setPreferredName(event.target.value)} placeholder="Neha" value={preferredName} />
-                </CandidateField>
-                <CandidateField label="Current city" required>
-                  <CandidateInput onChange={(event) => setCurrentCity(event.target.value)} placeholder="Pune" value={currentCity} />
-                </CandidateField>
-                <CandidateField label="Relocation status">
-                  <CandidateSelect onChange={(event) => setRelocationStatus(event.target.value)} value={relocationStatus}>
-                    <option value="open to discuss">Open to discuss</option>
-                    <option value="open to relocate">Open to relocate</option>
-                    <option value="remote only">Remote only</option>
-                    <option value="not willing to relocate">Not willing to relocate</option>
-                  </CandidateSelect>
-                </CandidateField>
-                <CandidateField label="LinkedIn URL" required>
-                  <CandidateInput inputMode="url" onChange={(event) => setLinkedinUrl(event.target.value)} placeholder="https://www.linkedin.com/in/..." type="url" value={linkedinUrl} />
-                </CandidateField>
-                <CandidateField label="Portfolio URL">
-                  <CandidateInput inputMode="url" onChange={(event) => setPortfolioUrl(event.target.value)} placeholder="https://..." type="url" value={portfolioUrl} />
-                </CandidateField>
-              </div>
-            ) : null}
-
-            {steps[stepIndex].id === 'resume' ? (
-              <div className="rounded-md border border-dashed border-line bg-raised p-6">
-                <div className="flex items-start gap-4">
-                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-md bg-accent-soft text-accent-hover">
-                    <UploadCloud className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-ink">Upload resume</h3>
-                    <p className="mt-1 text-sm text-muted">PDF only. Maximum 5MB.</p>
-                    <input
-                      accept=".pdf,application/pdf"
-                      className="mt-4 block w-full cursor-pointer rounded-md border border-line bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-accent-hover"
-                      onChange={(event) => setResume(event.target.files?.[0] ?? null)}
-                      type="file"
-                    />
-                    {resume ? <p className="mt-2 text-sm font-medium text-ink">{resume.name}</p> : null}
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {steps[stepIndex].id === 'details' ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <CandidateField label="Years of experience" required>
-                  <CandidateInput min={0} onChange={(event) => setYearsExperience(event.target.value)} step={0.5} type="number" value={yearsExperience} />
-                </CandidateField>
-                <CandidateField label="Current role" required>
-                  <CandidateInput onChange={(event) => setCurrentRole(event.target.value)} placeholder="Senior Frontend Engineer" value={currentRole} />
-                </CandidateField>
-                <CandidateField label="Highest qualification" required>
-                  <CandidateSelect onChange={(event) => setHighestQualification(event.target.value)} value={highestQualification}>
-                    <option value="">Select qualification</option>
-                    <option value="Bachelor's degree">Bachelor's degree</option>
-                    <option value="Master's degree">Master's degree</option>
-                    <option value="Professional certification">Professional certification</option>
-                    <option value="Other">Other</option>
-                  </CandidateSelect>
-                </CandidateField>
-                <CandidateField label="Notice period" required>
-                  <CandidateSelect onChange={(event) => setNoticePeriod(event.target.value)} value={noticePeriod}>
-                    <option value="">Select notice period</option>
-                    <option value="Immediate">Immediate</option>
-                    <option value="15 days">15 days</option>
-                    <option value="30 days">30 days</option>
-                    <option value="60 days">60 days</option>
-                    <option value="90 days">90 days</option>
-                  </CandidateSelect>
-                </CandidateField>
-                <CandidateField label="Earliest start date" required>
-                  <CandidateInput onChange={(event) => setEarliestStartDate(event.target.value)} type="date" value={earliestStartDate} />
-                </CandidateField>
-                <CandidateField label="Expected CTC">
-                  <CandidateInput min={0} onChange={(event) => setExpectedCtc(event.target.value)} placeholder="Annual amount" type="number" value={expectedCtc} />
-                </CandidateField>
-                <CandidateField label="Current CTC">
-                  <CandidateInput min={0} onChange={(event) => setCurrentCtc(event.target.value)} placeholder="Annual amount" type="number" value={currentCtc} />
-                </CandidateField>
-                <CandidateField label="Work authorization">
-                  <CandidateSelect onChange={(event) => setWorkAuthStatus(event.target.value === 'yes')} value={workAuthStatus ? 'yes' : 'no'}>
-                    <option value="yes">Yes</option>
-                    <option value="no">No</option>
-                  </CandidateSelect>
-                </CandidateField>
-                <CandidateField label="Visa sponsorship needed">
-                  <CandidateSelect onChange={(event) => setVisaSponsorshipNeeded(event.target.value === 'yes')} value={visaSponsorshipNeeded ? 'yes' : 'no'}>
-                    <option value="no">No</option>
-                    <option value="yes">Yes</option>
-                  </CandidateSelect>
-                </CandidateField>
-                <div className="sm:col-span-2">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Skills</p>
-                  <div className="space-y-2">
-                    {skills.map((skill, index) => (
-                      <div className="grid gap-2 sm:grid-cols-[1fr_180px]" key={`${skill.skill_name}-${index}`}>
-                        <CandidateInput
-                          onChange={(event) => setSkills((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, skill_name: event.target.value } : item))}
-                          placeholder="React"
-                          value={skill.skill_name}
-                        />
-                        <CandidateSelect
-                          onChange={(event) => setSkills((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, proficiency_level: event.target.value } : item))}
-                          value={skill.proficiency_level}
-                        >
-                          <option>Beginner</option>
-                          <option>Intermediate</option>
-                          <option>Advanced</option>
-                          <option>Expert</option>
-                        </CandidateSelect>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {steps[stepIndex].id === 'consent' ? (
-              <div className="space-y-5">
-                <div className="rounded-md border border-line bg-raised p-5">
-                  <h3 className="font-semibold text-ink">Privacy notice</h3>
-                  <p className="mt-2 text-sm leading-6 text-muted">
-                    {tenant?.name ?? 'The hiring company'} is the Data Fiduciary for this application. Talent Bridge processes your data on their behalf for resume screening, candidate assessment, and hiring workflow support. AI may assist the review, but hiring decisions are made by people.
-                  </p>
-                  <p className="mt-2 text-xs text-muted">Notice version {NOTICE_VERSION}. Candidate data is retained according to the hiring company's retention policy.</p>
-                </div>
-                <label className="flex items-start gap-3 text-sm text-ink">
-                  <input checked={dataProcessingConsent} className="mt-0.5 h-4 w-4" onChange={(event) => setDataProcessingConsent(event.target.checked)} type="checkbox" />
-                  I consent to processing my application data for this role.
-                </label>
-                <label className="flex items-start gap-3 text-sm text-ink">
-                  <input checked={accuracyDeclaration} className="mt-0.5 h-4 w-4" onChange={(event) => setAccuracyDeclaration(event.target.checked)} type="checkbox" />
-                  I confirm the information I provided is accurate.
-                </label>
-                <label className="flex items-start gap-3 text-sm text-ink">
-                  <input checked={privacyNoticeSeen} className="mt-0.5 h-4 w-4" onChange={(event) => setPrivacyNoticeSeen(event.target.checked)} type="checkbox" />
-                  I have read and understood the privacy notice.
-                </label>
-                <label className="flex items-start gap-3 text-sm text-ink">
-                  <input checked={futureOpportunitiesConsent} className="mt-0.5 h-4 w-4" onChange={(event) => setFutureOpportunitiesConsent(event.target.checked)} type="checkbox" />
-                  I may be contacted about future roles.
-                </label>
-              </div>
-            ) : null}
-
-            {steps[stepIndex].id === 'review' ? (
-              <div className="space-y-5">
-                <div className="flex items-start gap-3 rounded-md border border-line bg-raised p-4">
-                  <FileText className="mt-0.5 h-5 w-5 text-accent-hover" />
-                  <div>
-                    <h3 className="font-semibold text-ink">Ready to submit</h3>
-                    <p className="mt-1 text-sm text-muted">Please confirm your details before sending this application.</p>
-                  </div>
-                </div>
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                  <div><dt className="text-xs font-semibold uppercase text-muted">Name</dt><dd className="mt-1">{name || '-'}</dd></div>
-                  <div><dt className="text-xs font-semibold uppercase text-muted">Email</dt><dd className="mt-1 break-all">{email || '-'}</dd></div>
-                  <div><dt className="text-xs font-semibold uppercase text-muted">Current role</dt><dd className="mt-1">{currentRole || '-'}</dd></div>
-                  <div><dt className="text-xs font-semibold uppercase text-muted">Resume</dt><dd className="mt-1">{resume?.name ?? '-'}</dd></div>
-                </dl>
-              </div>
-            ) : null}
-
-            <div className={cn('mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-5', stepIndex === 0 ? 'justify-end' : 'justify-between')}>
-              {stepIndex > 0 ? (
-                <Button disabled={mutation.isPending} icon={<ChevronLeft className="h-4 w-4" />} onClick={() => { setError(null); setStepIndex((index) => Math.max(0, index - 1)); }}>
-                  Back
-                </Button>
-              ) : null}
-              {stepIndex < steps.length - 1 ? (
-                <Button icon={<ChevronRight className="h-4 w-4" />} onClick={goNext} variant="primary">
-                  Continue
-                </Button>
-              ) : (
-                <Button disabled={mutation.isPending} icon={mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} onClick={submit} variant="primary">
-                  {mutation.isPending ? 'Submitting...' : 'Submit application'}
-                </Button>
-              )}
-            </div>
-          </div>
+    <div className="min-h-screen bg-background pb-16 text-ink">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-5 py-3 text-[13px]">
+          <span className="font-semibold tracking-tight text-ink">{tenant?.name ?? 'Careers'}</span>
+          <span className="text-muted-2">·</span>
+          <span className="text-muted">Apply</span>
         </div>
-      </section>
-      ) : null}
-    </main>
+      </header>
+
+      <main className="mx-auto max-w-2xl px-5 py-8">
+        <Link to="/" className="tb-focus mb-4 inline-block text-[13px] text-muted hover:text-ink">
+          ← All roles
+        </Link>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{job.title}</h1>
+        <div className="mt-2 flex flex-wrap gap-2 text-[13px] text-muted">
+          {job.department && <Pill tone="neutral">{job.department}</Pill>}
+          {job.location && <span>{job.location}</span>}
+          {job.workType && (
+            <>
+              <span className="text-muted-2">·</span>
+              <span>{job.workType}</span>
+            </>
+          )}
+        </div>
+
+        <p className="mt-4 text-[14px] leading-relaxed text-muted">
+          About 3 minutes. Upload your resume first, then confirm a few details.
+        </p>
+
+        <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5" noValidate>
+          <Section number={1} title="Resume" required>
+            {!resume ? (
+              <label
+                className={cn(
+                  'tb-focus flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed bg-surface p-8 text-center transition hover:bg-surface-2',
+                  showErrors && errs.resume ? 'border-bad-100' : 'border-line',
+                )}
+              >
+                <UploadCloud className="h-7 w-7 text-muted-2" />
+                <div className="text-[14px] font-medium text-ink">Drop your resume or tap to browse</div>
+                <div className="text-[12px] text-muted">PDF only, up to 5 MB</div>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={(e) => pickResume(e.target.files?.[0] ?? null)}
+                  className="hidden"
+                />
+              </label>
+            ) : (
+              <div className="flex items-center gap-3 rounded-md border border-line bg-surface px-4 py-3">
+                <FileText className="h-5 w-5 flex-shrink-0 text-muted" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[14px] font-medium text-ink">{resume.name}</div>
+                  <div className="text-[11.5px] text-muted">{(resume.size / 1024).toFixed(0)} KB · uploaded</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResume(null)}
+                  className="tb-focus rounded text-[12px] text-muted hover:text-ink"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+            {resumeError && <FieldError message={resumeError} />}
+            {showErrors && errs.resume && !resumeError && <FieldError message={errs.resume} />}
+          </Section>
+
+          <Section number={2} title="About you" required>
+            <Field label="Full name" error={showErrors ? errs.name : null}>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Email" error={showErrors ? errs.email : null}>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+                />
+              </Field>
+              <Field label="Phone" error={showErrors ? errs.phone : null}>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+                />
+              </Field>
+            </div>
+            <Field label="LinkedIn URL" error={showErrors ? errs.linkedin : null}>
+              <input
+                type="url"
+                value={linkedin}
+                onChange={(e) => setLinkedin(e.target.value)}
+                placeholder="https://linkedin.com/in/…"
+                className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Current city" error={showErrors ? errs.city : null}>
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+                />
+              </Field>
+              <Field label="Years of experience" hint="optional">
+                <input
+                  type="number"
+                  min={0}
+                  value={yearsExperience}
+                  onChange={(e) => setYearsExperience(e.target.value)}
+                  className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+                />
+              </Field>
+            </div>
+          </Section>
+
+          <Section number={3} title="Role & availability" required>
+            <Field label="Current role" error={showErrors ? errs.currentRole : null}>
+              <input
+                type="text"
+                value={currentRole}
+                onChange={(e) => setCurrentRole(e.target.value)}
+                placeholder="e.g. Backend Engineer at Acme"
+                className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Highest qualification" error={showErrors ? errs.qualification : null}>
+                <select
+                  value={qualification}
+                  onChange={(e) => setQualification(e.target.value)}
+                  className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+                >
+                  <option value="">Select…</option>
+                  {QUALIFICATION_OPTIONS.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Notice period" error={showErrors ? errs.noticePeriod : null}>
+                <select
+                  value={noticePeriod}
+                  onChange={(e) => setNoticePeriod(e.target.value)}
+                  className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+                >
+                  <option value="">Select…</option>
+                  {NOTICE_PERIOD_OPTIONS.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <Field label="Earliest start date" error={showErrors ? errs.startDate : null}>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+              />
+            </Field>
+          </Section>
+
+          <Section number={4} title="Compensation & authorization" required>
+            <Field label="Relocation status" error={showErrors ? errs.relocationStatus : null}>
+              <select
+                value={relocationStatus}
+                onChange={(e) => setRelocationStatus(e.target.value)}
+                className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+              >
+                <option value="">Select…</option>
+                {RELOCATION_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Expected CTC" hint="optional" error={showErrors ? errs.expectedCtc : null}>
+                <CurrencyInput
+                  value={expectedCtc}
+                  onChange={setExpectedCtc}
+                  currency={currency}
+                  placeholder="e.g. 2500000"
+                />
+              </Field>
+              <Field label="Current CTC" hint="optional" error={showErrors ? errs.currentCtc : null}>
+                <CurrencyInput
+                  value={currentCtc}
+                  onChange={setCurrentCtc}
+                  currency={currency}
+                  placeholder="e.g. 2000000"
+                />
+              </Field>
+            </div>
+            <Field
+              label={`Are you legally authorized to work in ${country}?`}
+              error={showErrors ? errs.workAuth : null}
+            >
+              <YesNoToggle value={workAuth} onChange={setWorkAuth} ariaLabel="Work authorization" />
+            </Field>
+            <Field
+              label="Will you require visa sponsorship now or in the future?"
+              error={showErrors ? errs.visaSponsorship : null}
+            >
+              <YesNoToggle value={visaSponsorship} onChange={setVisaSponsorship} ariaLabel="Visa sponsorship" />
+            </Field>
+            <Field label="Portfolio URL" hint="optional" error={showErrors ? errs.portfolioUrl : null}>
+              <input
+                type="url"
+                value={portfolioUrl}
+                onChange={(e) => setPortfolioUrl(e.target.value)}
+                placeholder="https://…"
+                className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none"
+              />
+            </Field>
+            <Checkbox
+              checked={futureOpportunities}
+              onChange={setFutureOpportunities}
+              label="Keep my profile for similar future roles for up to 18 months."
+            />
+          </Section>
+
+          <Section number={5} title="Consent">
+            <div className="rounded-md border border-line bg-surface-2 p-4 text-[12.5px] leading-relaxed text-ink">
+              <strong className="text-ink">How we use your data:</strong> AI agents review your resume and Stage 2
+              audio interview to generate a recommendation. A recruiter makes every hiring decision. Your data is
+              processed under {tenant?.name ?? 'this organisation'}'s privacy notice and applicable GDPR / DPDPA rules.
+            </div>
+            <Checkbox
+              checked={consent}
+              onChange={setConsent}
+              error={showErrors ? errs.consent : null}
+              label="I consent to my data being processed for this application."
+            />
+            <Checkbox
+              checked={accuracy}
+              onChange={setAccuracy}
+              error={showErrors ? errs.accuracy : null}
+              label="I confirm the information I've provided is accurate."
+            />
+          </Section>
+
+          {error && <ToneBanner tone="bad">{error}</ToneBanner>}
+
+          <button
+            type="submit"
+            disabled={submitMutation.isPending}
+            className="tb-focus mt-2 inline-flex items-center justify-center gap-1.5 rounded-md border border-accent bg-accent px-4 py-3 text-[14px] font-semibold text-accent-ink transition hover:border-accent-hover hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitMutation.isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Submitting…
+              </>
+            ) : (
+              'Submit application'
+            )}
+          </button>
+        </form>
+      </main>
+    </div>
+  );
+}
+
+function Section({
+  number,
+  title,
+  required,
+  children,
+}: {
+  number: number;
+  title: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-md border border-line bg-surface p-5 shadow-sm">
+      <div className="mb-3.5 flex items-center gap-2">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-2 font-mono text-[11px] font-semibold text-ink">
+          {number}
+        </span>
+        <h2 className="text-[14px] font-semibold tracking-tight text-ink">{title}</h2>
+        {required && <span className="text-[10.5px] font-medium uppercase tracking-wider text-warn-700">required</span>}
+      </div>
+      <div className="flex flex-col gap-3">{children}</div>
+    </section>
+  );
+}
+
+function Field({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="flex items-center gap-2 text-[12.5px] font-medium text-ink">
+        {label}
+        {hint && <span className="text-[11px] font-normal text-muted">{hint}</span>}
+      </span>
+      {children}
+      {error && <span className="text-[11.5px] text-bad-700">{error}</span>}
+    </label>
+  );
+}
+
+function FieldError({ message }: { message: string }) {
+  return <div className="text-[11.5px] text-bad-700">{message}</div>;
+}
+
+function CurrencyInput({
+  value,
+  onChange,
+  currency,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  currency: string;
+  placeholder?: string;
+}) {
+  return (
+    <div className="relative">
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 pr-14 text-[14px] text-ink outline-none"
+      />
+      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12px] font-medium tracking-wide text-muted">
+        {currency}
+      </span>
+    </div>
+  );
+}
+
+function YesNoToggle({
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  value: boolean | null;
+  onChange: (v: boolean) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={ariaLabel} className="grid grid-cols-2 gap-2">
+      <ToggleButton selected={value === true} onClick={() => onChange(true)} label="Yes" />
+      <ToggleButton selected={value === false} onClick={() => onChange(false)} label="No" />
+    </div>
+  );
+}
+
+function ToggleButton({
+  selected,
+  onClick,
+  label,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onClick}
+      className={cn(
+        'tb-focus rounded-md px-3 py-2 text-[13px] font-medium transition',
+        selected
+          ? 'border border-line bg-surface text-ink shadow-sm'
+          : 'border border-transparent bg-surface-2 text-muted hover:text-ink',
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
+function Checkbox({
+  checked,
+  onChange,
+  label,
+  error,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  error?: string | null;
+}) {
+  return (
+    <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-4 w-4"
+      />
+      <span>
+        {label}
+        {error && <span className="ml-2 text-[11.5px] text-bad-700">{error}</span>}
+      </span>
+    </label>
   );
 }

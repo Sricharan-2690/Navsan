@@ -212,7 +212,7 @@ def _build_description(match, jd, threshold: int) -> str:
     missing = match.skills.missing
 
     parts: list[str] = [
-        f"Stage 1 score {match.overall}% against threshold {threshold}%."
+        f"Resume score {match.overall}% against threshold {threshold}%."
     ]
 
     if matched:

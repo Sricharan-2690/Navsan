@@ -121,6 +121,10 @@ export type ApplicationReport = {
   job: Job | null;
   aiReport: AiReport | null;
   transcript?: unknown;
+  resumeUrl?: string | null;
+  submittedAt?: string | null;
+  updatedAt?: string | null;
+  formData?: Record<string, unknown> | null;
 };
 
 export type RecruiterActionType =
