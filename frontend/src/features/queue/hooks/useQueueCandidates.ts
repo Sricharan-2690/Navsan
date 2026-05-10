@@ -37,22 +37,26 @@ export function useQueueCandidates() {
   const buckets = useMemo(() => {
     const advance: QueueCandidate[] = [];
     const borderline: QueueCandidate[] = [];
+    const inProgress: QueueCandidate[] = [];
     const reject: QueueCandidate[] = [];
     openJobs.forEach((job, idx) => {
       const applicants = applicantQueries[idx]?.data ?? [];
       for (const applicant of applicants) {
         const bucket = bucketFor(applicant);
-        if (!bucket) continue;
         const enriched: QueueCandidate = { ...applicant, jobTitle: job.title, bucket };
         if (bucket === 'advance') advance.push(enriched);
         else if (bucket === 'borderline') borderline.push(enriched);
+        else if (bucket === 'in_progress') inProgress.push(enriched);
         else reject.push(enriched);
       }
     });
-    advance.sort((a, b) => (b.overallScore ?? 0) - (a.overallScore ?? 0));
-    borderline.sort((a, b) => (b.overallScore ?? 0) - (a.overallScore ?? 0));
-    reject.sort((a, b) => (b.overallScore ?? 0) - (a.overallScore ?? 0));
-    return { advance, borderline, reject };
+    const byScoreDesc = (a: QueueCandidate, b: QueueCandidate) =>
+      (b.overallScore ?? 0) - (a.overallScore ?? 0);
+    advance.sort(byScoreDesc);
+    borderline.sort(byScoreDesc);
+    inProgress.sort(byScoreDesc);
+    reject.sort(byScoreDesc);
+    return { advance, borderline, inProgress, reject };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openJobs, updatedKey]);
 

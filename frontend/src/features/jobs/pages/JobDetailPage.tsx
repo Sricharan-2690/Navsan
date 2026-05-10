@@ -5,8 +5,7 @@ import { useJob, useJobApplicants } from '@/features/jobs/hooks/useJobs';
 import { useRolePins } from '@/features/jobs/hooks/useRolePins';
 import { JobActionsMenu } from '@/features/jobs/components/JobActionsMenu';
 import { CandidateQueueRow } from '@/features/queue/components/CandidateQueueRow';
-import { QueueBucket } from '@/features/queue/components/QueueBucket';
-import { bucketFor } from '@/features/queue/utils/bucketFor';
+import { bucketFor, type QueueBucketKey } from '@/features/queue/utils/bucketFor';
 import type { QueueCandidate } from '@/features/queue/hooks/useQueueCandidates';
 import { Pill } from '@/shared/ui/Pill';
 import { ErrorBlock, LoadingBlock } from '@/shared/ui/StateBlock';
@@ -15,6 +14,7 @@ import { getApplicantWorkflowPhase } from '@/shared/lib/workflow';
 import type { Job } from '@/shared/types/domain';
 
 type SortKey = 'score-desc' | 'score-asc' | 'applied-desc' | 'applied-asc' | 'name-asc';
+type FilterKey = 'all' | QueueBucketKey;
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'score-desc', label: 'Score (high → low)' },
@@ -22,6 +22,14 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'applied-desc', label: 'Applied (newest)' },
   { value: 'applied-asc', label: 'Applied (oldest)' },
   { value: 'name-asc', label: 'Name (A → Z)' },
+];
+
+const FILTER_PILLS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'advance', label: 'Ready' },
+  { key: 'borderline', label: 'Borderline' },
+  { key: 'in_progress', label: 'In progress' },
+  { key: 'reject', label: 'Filtered out' },
 ];
 
 function statusTone(status: Job['status']) {
@@ -58,17 +66,18 @@ export function JobDetailPage() {
   const { isPinned, toggle } = useRolePins();
   const [candidateSearch, setCandidateSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('score-desc');
+  const [filter, setFilter] = useState<FilterKey>('advance');
 
   const buckets = useMemo(() => {
     const advance: QueueCandidate[] = [];
     const borderline: QueueCandidate[] = [];
+    const inProgress: QueueCandidate[] = [];
     const reject: QueueCandidate[] = [];
     const list = applicantsQuery.data ?? [];
     const jobTitle = jobQuery.data?.title ?? '';
     const term = candidateSearch.trim().toLowerCase();
     for (const applicant of list) {
       const bucket = bucketFor(applicant);
-      if (!bucket) continue;
       if (term) {
         const haystack = `${applicant.name} ${applicant.email}`.toLowerCase();
         if (!haystack.includes(term)) continue;
@@ -76,11 +85,13 @@ export function JobDetailPage() {
       const enriched: QueueCandidate = { ...applicant, jobTitle, bucket };
       if (bucket === 'advance') advance.push(enriched);
       else if (bucket === 'borderline') borderline.push(enriched);
+      else if (bucket === 'in_progress') inProgress.push(enriched);
       else reject.push(enriched);
     }
     return {
       advance: sortCandidates(advance, sort),
       borderline: sortCandidates(borderline, sort),
+      inProgress: sortCandidates(inProgress, sort),
       reject: sortCandidates(reject, sort),
     };
   }, [applicantsQuery.data, jobQuery.data?.title, candidateSearch, sort]);
@@ -98,6 +109,32 @@ export function JobDetailPage() {
     const phase = getApplicantWorkflowPhase(a.status, a.stage1Score, job.matchThreshold);
     return phase === 'stage1_in_progress' || phase === 'awaiting_stage2' || phase === 'stage2_processing';
   }).length;
+
+  const visibleCandidates: QueueCandidate[] =
+    filter === 'all'
+      ? sortCandidates(
+          [...buckets.advance, ...buckets.borderline, ...buckets.inProgress, ...buckets.reject],
+          sort,
+        )
+      : filter === 'advance'
+        ? buckets.advance
+        : filter === 'borderline'
+          ? buckets.borderline
+          : filter === 'in_progress'
+            ? buckets.inProgress
+            : buckets.reject;
+
+  const emptyMessage = candidateSearch.trim()
+    ? 'No candidates match your search.'
+    : filter === 'advance'
+      ? 'No candidates ready to advance.'
+      : filter === 'borderline'
+        ? 'No borderline candidates.'
+        : filter === 'in_progress'
+          ? 'Nothing in progress right now.'
+          : filter === 'reject'
+            ? 'Nothing filtered out yet.'
+            : 'No candidates yet.';
 
   return (
     <div className="max-w-5xl px-10 py-8">
@@ -176,50 +213,58 @@ export function JobDetailPage() {
             </select>
           </div>
 
-          <QueueBucket
-            title="Ready to advance"
-            tone="good"
-            count={buckets.advance.length}
-            subtitle="High-confidence yes."
-          >
-            {buckets.advance.map((c) => (
-              <CandidateQueueRow key={c.applicationId} candidate={c} showRoleChip={false} />
-            ))}
-            {buckets.advance.length === 0 && (
-              <div className="rounded-md bg-surface-2 px-4 py-6 text-center text-[13px] text-muted">
-                No candidates ready to advance.
+          <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter candidates">
+            {FILTER_PILLS.map((p) => {
+              const count =
+                p.key === 'all'
+                  ? buckets.advance.length + buckets.borderline.length + buckets.inProgress.length + buckets.reject.length
+                  : p.key === 'advance'
+                    ? buckets.advance.length
+                    : p.key === 'borderline'
+                      ? buckets.borderline.length
+                      : p.key === 'in_progress'
+                        ? buckets.inProgress.length
+                        : buckets.reject.length;
+              const active = filter === p.key;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(p.key)}
+                  className={cn(
+                    'tb-focus inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-medium transition',
+                    active
+                      ? 'border-accent bg-accent text-accent-ink'
+                      : 'border-line bg-surface text-muted hover:border-accent-line hover:text-ink',
+                  )}
+                >
+                  <span>{p.label}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[11px] font-mono',
+                      active ? 'bg-accent-ink/15 text-accent-ink' : 'bg-surface-2 text-muted-2',
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="overflow-hidden rounded-md border border-line bg-surface">
+            {visibleCandidates.length > 0 ? (
+              visibleCandidates.map((c) => (
+                <CandidateQueueRow key={c.applicationId} candidate={c} showRoleChip={false} />
+              ))
+            ) : (
+              <div className="px-5 py-10 text-center text-[13px] text-muted">
+                {emptyMessage}
               </div>
             )}
-          </QueueBucket>
-
-          <QueueBucket
-            title="Borderline"
-            tone="warn"
-            count={buckets.borderline.length}
-            subtitle="Strong on paper, AI flagged something specific."
-          >
-            {buckets.borderline.map((c) => (
-              <CandidateQueueRow key={c.applicationId} candidate={c} showRoleChip={false} />
-            ))}
-            {buckets.borderline.length === 0 && (
-              <div className="rounded-md bg-surface-2 px-4 py-6 text-center text-[13px] text-muted">
-                No borderline candidates.
-              </div>
-            )}
-          </QueueBucket>
-
-          <QueueBucket
-            title="Filtered out"
-            tone="neutral"
-            count={buckets.reject.length}
-            subtitle="Below the threshold. Review or override."
-            collapsible
-            defaultOpen={false}
-          >
-            {buckets.reject.map((c) => (
-              <CandidateQueueRow key={c.applicationId} candidate={c} showRoleChip={false} />
-            ))}
-          </QueueBucket>
+          </div>
         </>
       )}
     </div>

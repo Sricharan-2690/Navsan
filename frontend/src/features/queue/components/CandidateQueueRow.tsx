@@ -10,12 +10,14 @@ import type { QueueBucketKey, QueueCandidate } from '@/features/queue/hooks/useQ
 const toneByBucket: Record<QueueBucketKey, PillTone> = {
   advance: 'good',
   borderline: 'warn',
+  in_progress: 'neutral',
   reject: 'neutral',
 };
 
 const avatarToneByBucket: Record<QueueBucketKey, 'good' | 'warn' | 'neutral'> = {
   advance: 'good',
   borderline: 'warn',
+  in_progress: 'neutral',
   reject: 'neutral',
 };
 
