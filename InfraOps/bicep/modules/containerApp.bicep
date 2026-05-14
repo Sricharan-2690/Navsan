@@ -11,7 +11,7 @@ param env string
 param externalIngress bool = true
 param tags object
 
-var minReplicas = env == 'prod' ? 2 : 1
+var minReplicas = env == 'prod' ? 2 : 0
 var maxReplicas = env == 'prod' ? 10 : 3
 
 resource app 'Microsoft.App/containerApps@2023-05-01' = {

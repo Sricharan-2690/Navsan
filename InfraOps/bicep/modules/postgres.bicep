@@ -15,7 +15,7 @@ param delegatedSubnetId string
 param vnetId string
 param tags object
 
-var sku = env == 'prod' ? 'Standard_D4s_v3' : 'Standard_B2s'
+var sku = env == 'prod' ? 'Standard_D4s_v3' : 'Standard_B1ms'
 var tier = env == 'prod' ? 'GeneralPurpose' : 'Burstable'
 
 resource privateDnsZone 'Microsoft.Network/privateDnsZones@2020-06-01' = {
