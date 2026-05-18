@@ -23,7 +23,6 @@ Azure mapping: Agent 3 → Agent 4
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 import time
@@ -438,7 +437,6 @@ Return your analysis as a JSON object matching the schema in the system prompt.
         
         try:
             # Call LLM
-            import asyncio
             parsed, metadata = await call_llm_with_json_response(
                 system_prompt=system_prompt,
                 user_prompt=human_prompt,

@@ -7,9 +7,8 @@ Implements async processing with callback pattern.
 """
 from fastapi import APIRouter, HTTPException, BackgroundTasks
 from pydantic import BaseModel
-from typing import Dict, Any, List, Optional
+from typing import Optional
 import logging
-import uuid
 
 logger = logging.getLogger(__name__)
 

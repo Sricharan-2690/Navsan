@@ -4,7 +4,6 @@ Tests for Task Manager
 Tests async task management, status tracking, and cleanup.
 """
 import pytest
-import asyncio
 from datetime import datetime, timedelta
 
 from src.services.task_manager import TaskManager, TaskStatus

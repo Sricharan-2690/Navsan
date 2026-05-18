@@ -15,7 +15,7 @@ Azure mapping: Agent 1 → Agent 2
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -196,7 +196,6 @@ Return your analysis as a JSON object matching the schema in the system prompt.
         
         try:
             # Call LLM
-            import asyncio
             parsed, metadata = await call_llm_with_json_response(
                 system_prompt=system_prompt,
                 user_prompt=human_prompt,

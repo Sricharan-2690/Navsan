@@ -8,7 +8,6 @@ import asyncio
 import logging
 from typing import Dict, Any, Optional
 import httpx
-import json
 from datetime import datetime
 
 from ..config.settings import settings

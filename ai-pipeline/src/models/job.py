@@ -3,7 +3,7 @@ Job Models
 
 Pydantic models for job descriptions and requirements.
 """
-from typing import Dict, Any, Optional, List
+from typing import Optional, List
 from pydantic import BaseModel, Field
 from datetime import datetime
 

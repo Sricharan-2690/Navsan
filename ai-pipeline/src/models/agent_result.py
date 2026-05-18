@@ -4,9 +4,7 @@ Agent Result Models
 Type definitions for agent outputs and state management.
 """
 from typing import Dict, Any, Optional, List, TypedDict, Annotated
-from typing_extensions import TypedDict as TypedDictExt
 from enum import Enum
-import operator
 
 
 class AgentStatus(str, Enum):

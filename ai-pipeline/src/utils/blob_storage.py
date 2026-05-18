@@ -5,7 +5,7 @@ Handles file upload/download operations with Azure Blob Storage.
 Used for storing resumes, audio files, transcripts, and reports.
 """
 import logging
-from typing import Optional, BinaryIO
+from typing import Optional
 from datetime import datetime, timedelta
 import os
 

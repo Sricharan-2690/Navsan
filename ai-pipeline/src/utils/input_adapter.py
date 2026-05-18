@@ -4,7 +4,7 @@ Input Adapter for Stage 2 Processing
 Converts the incoming Stage 2 payload format to the internal pipeline format.
 """
 
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 import logging
 
 logger = logging.getLogger(__name__)

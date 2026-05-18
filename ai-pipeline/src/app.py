@@ -4,7 +4,7 @@ FastAPI Application for AI Pipeline
 Main FastAPI application that includes all routers and handles Stage 2 processing.
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import logging
 import asyncio

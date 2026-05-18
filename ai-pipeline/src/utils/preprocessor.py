@@ -6,7 +6,7 @@ Text preprocessing and normalization for candidate data.
 TODO: Move existing preprocessor.py logic here during Phase 4 completion.
 """
 import logging
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 
 logger = logging.getLogger(__name__)
 

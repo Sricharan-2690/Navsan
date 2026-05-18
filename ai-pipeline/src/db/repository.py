@@ -6,8 +6,7 @@ Database operations for storing and retrieving evaluation results.
 TODO: Merge logic from existing db.py and db_v2.py during Phase 4 completion.
 """
 import logging
-from typing import Dict, Any, Optional, List
-from datetime import datetime
+from typing import Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
 

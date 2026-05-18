@@ -3,7 +3,6 @@ Tests for Screen Endpoint
 
 Integration tests for the /screen endpoint with async processing.
 """
-import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch, MagicMock
 import uuid
