@@ -60,7 +60,7 @@ export function AppShell() {
   const paletteItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [
       { id: 'nav-queue', kind: 'go', label: "Today's queue", sub: 'Cross-role triage', onSelect: () => navigate('/queue') },
-      { id: 'nav-roles', kind: 'go', label: 'All roles', sub: `${totalRoles} open`, onSelect: () => navigate('/jobs') },
+      { id: 'nav-roles', kind: 'go', label: 'All roles', sub: totalRoles === 1 ? '1 role' : `${totalRoles} roles`, onSelect: () => navigate('/jobs') },
       { id: 'nav-create', kind: 'action', label: 'Create new role', sub: 'Draft from one line', onSelect: () => navigate('/jobs/create') },
     ];
     if (jobs) {

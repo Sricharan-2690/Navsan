@@ -11,6 +11,10 @@ import {
   type RolesView,
   type StatusCounts,
 } from '@/features/jobs/components/RolesToolbar';
+import {
+  computeRolesListStatusCounts,
+  filterJobsForRolesToolbar,
+} from '@/features/jobs/utils/rolesListFilters';
 import { ErrorBlock, LoadingBlock } from '@/shared/ui/StateBlock';
 import type { JobStatus } from '@/shared/types/domain';
 
@@ -49,17 +53,10 @@ export function JobsPage() {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [jobs]);
 
-  const filtered = useMemo(() => {
-    const list = jobs ?? [];
-    const term = search.trim().toLowerCase();
-    return list.filter((job) => {
-      if (status !== 'all' && job.status !== status) return false;
-      if (department !== 'all' && job.department !== department) return false;
-      if (!term) return true;
-      const haystack = `${job.title} ${job.department} ${job.location ?? ''}`.toLowerCase();
-      return haystack.includes(term);
-    });
-  }, [jobs, search, status, department]);
+  const filtered = useMemo(
+    () => filterJobsForRolesToolbar(jobs ?? [], { search, status, department }),
+    [jobs, search, status, department],
+  );
 
   const sorted = useMemo(() => {
     const list = [...filtered];
@@ -75,16 +72,7 @@ export function JobsPage() {
     return list;
   }, [filtered, isPinned, readyByJob]);
 
-  const statusCounts = useMemo<StatusCounts>(() => {
-    const list = jobs ?? [];
-    return {
-      all: list.length,
-      open: list.filter((j) => j.status === 'open').length,
-      draft: list.filter((j) => j.status === 'draft').length,
-      paused: list.filter((j) => j.status === 'paused').length,
-      closed: list.filter((j) => j.status === 'closed').length,
-    };
-  }, [jobs]);
+  const statusCounts = useMemo<StatusCounts>(() => computeRolesListStatusCounts(jobs ?? []), [jobs]);
 
   const totalReady = queue.advance.length;
 
@@ -95,7 +83,7 @@ export function JobsPage() {
     <div className="px-10 py-8">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="text-[13px] font-medium text-muted">All open roles</div>
+          <div className="text-[13px] font-medium text-muted">All roles</div>
           <h1 className="mt-1 text-[28px] font-semibold leading-tight tracking-tight text-ink">
             {sorted.length} {sorted.length === 1 ? 'role' : 'roles'},{' '}
             <span className={totalReady > 0 ? 'text-good-700' : 'text-ink'}>

@@ -9,6 +9,9 @@ import {
 } from './jobs.types.js';
 import { safeJsonParse } from '../../utils/json.js';
 
+// 'draft' is intentionally excluded — it is an admin-only internal state and must never surface in recruiter or candidate list views.
+const LISTABLE_JOB_STATUSES = ['active', 'paused', 'closed'] as const;
+
 const recruiterPipelineStatuses = [
   'shortlisted',
   'technical_interview',
@@ -85,7 +88,7 @@ export async function listJobsService(
         [recruiterPipelineStatuses],
       ),
     )
-    .where('jobs.status', 'active')
+    .whereIn('jobs.status', LISTABLE_JOB_STATUSES)
     .groupBy('jobs.id')
     .orderBy('jobs.created_at', 'desc');
 
@@ -101,13 +104,13 @@ export async function listJobsService(
 
 export async function getJobFiltersService(db: Knex) {
   const locations = await db('jobs')
-    .where('status', 'active')
+    .whereIn('status', LISTABLE_JOB_STATUSES)
     .whereNotNull('location')
     .distinct('location')
     .pluck('location');
 
   const departments = await db('jobs')
-    .where('status', 'active')
+    .whereIn('status', LISTABLE_JOB_STATUSES)
     .whereNotNull('department')
     .distinct('department')
     .pluck('department');

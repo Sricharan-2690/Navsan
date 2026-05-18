@@ -115,7 +115,7 @@ export async function jobsRoutes(app: FastifyInstance) {
     preHandler: [tenantContextMiddleware],
     schema: {
       tags: ['Jobs'],
-      summary: 'List all active jobs for the tenant',
+      summary: 'List jobs for the tenant (active, paused, and closed)',
       headers: commonHeaders,
       querystring: {
         type: 'object',
@@ -132,7 +132,7 @@ export async function jobsRoutes(app: FastifyInstance) {
     preHandler: [tenantContextMiddleware],
     schema: {
       tags: ['Jobs'],
-      summary: 'Get unique locations and departments from active jobs',
+      summary: 'Get unique locations and departments from listed jobs',
       headers: commonHeaders,
     }
   }, getJobFiltersController);

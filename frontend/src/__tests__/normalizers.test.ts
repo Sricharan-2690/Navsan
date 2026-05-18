@@ -39,6 +39,31 @@ describe('API response normalization', () => {
     });
   });
 
+  it('maps backend closed and paused statuses for roles list display', () => {
+    const jobs = normalizeJobsResponse({
+      jobs: [
+        {
+          id: 'job-closed',
+          title: 'Archived',
+          status: 'closed',
+          department: 'Eng',
+          location: 'Remote',
+          job_metadata: {},
+        },
+        {
+          id: 'job-paused',
+          title: 'Hold',
+          status: 'paused',
+          department: 'Eng',
+          location: 'Remote',
+          job_metadata: {},
+        },
+      ],
+    });
+    expect(jobs.find((j) => j.id === 'job-closed')?.status).toBe('closed');
+    expect(jobs.find((j) => j.id === 'job-paused')?.status).toBe('paused');
+  });
+
   it('maps application reports with agent traceability', () => {
     const report = normalizeApplicationReport({
       application: {
