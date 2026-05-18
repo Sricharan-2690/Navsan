@@ -103,5 +103,6 @@ export function normalizeApplicationReport(data: unknown): ApplicationReport {
     submittedAt: pickString(application, 'submitted_at', 'submittedAt') ?? null,
     updatedAt: pickString(application, 'updated_at', 'updatedAt') ?? null,
     formData: formData ?? null,
+    recruiterNotes: pickString(application, 'recruiter_notes', 'recruiterNotes') ?? null,
   };
 }

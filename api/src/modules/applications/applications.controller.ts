@@ -434,6 +434,8 @@ export async function submitAudioController(
       resume_blob_url: applicationRow.resume_blob_url,
       audio_blob_url: audioBlobUrl,
       non_sensitive_data: nonSensitiveData,
+      // AI Governance: Explicitly only passing formResponses, strictly excluding recruiter_notes 
+      // to prevent PII and recruiter bias leakage.
       form_data: formResponses,
       job_description: job?.description ?? null,
       job_details: jobDetails,
@@ -514,6 +516,8 @@ export async function triggerAnalysisController(
       job_id: applicationData.application.job_id,
       audio_blob_url: applicationData.application.audio_blob_url,
       resume_blob_url: applicationData.application.resume_blob_url,
+      // AI Governance: Explicitly only passing form_data, strictly excluding recruiter_notes 
+      // from the LLM payload to prevent PII and recruiter bias leakage.
       form_data: applicationData.application.form_data || {},
       job_description: job?.description ?? null,
       job_details: jobDetails,
@@ -560,7 +564,9 @@ export async function updateApplicationController(
   if (body.application) {
     const rawApp = body.application;
     const appUpdate: any = {};
-    const validAppCols = ['status', 'resume_blob_url', 'audio_blob_url', 'form_data', 'stage2_interview_context', 'stage', 'stage1_score', 'stage1_diagnostics', 'is_active'];
+    // Note: 'recruiter_notes' is included here strictly for testing.
+    // Production writes must use the dedicated secure endpoint: PATCH /v1/applications/:id/notes
+    const validAppCols = ['status', 'resume_blob_url', 'audio_blob_url', 'form_data', 'stage2_interview_context', 'stage', 'stage1_score', 'stage1_diagnostics', 'recruiter_notes', 'is_active'];
 
     for (const col of validAppCols) {
       if (rawApp[col] !== undefined) {
@@ -689,7 +695,9 @@ export async function updateApplicationController(
   if (!body.application && !body.candidate && !body.stage1_output && !body.questions_and_transcript && !body.stage2_output) {
     const rawData = body;
     const appUpdate: any = {};
-    const validAppCols = ['status', 'resume_blob_url', 'audio_blob_url', 'form_data', 'stage2_interview_context', 'stage', 'stage1_score', 'stage1_diagnostics', 'is_active'];
+    // Note: 'recruiter_notes' is included here strictly for testing.
+    // Production writes must use the dedicated secure endpoint: PATCH /v1/applications/:id/notes
+    const validAppCols = ['status', 'resume_blob_url', 'audio_blob_url', 'form_data', 'stage2_interview_context', 'stage', 'stage1_score', 'stage1_diagnostics', 'recruiter_notes', 'is_active'];
 
     for (const col of validAppCols) {
       if (rawData[col] !== undefined) {

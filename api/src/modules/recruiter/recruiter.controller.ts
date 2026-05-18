@@ -71,3 +71,42 @@ export async function listScreeningResultsController(
     return reply.status(500).send({ error: 'Failed to fetch screening results' });
   }
 }
+
+export async function updateApplicationNotesController(
+  request: FastifyRequest<{ Params: { id: string }; Body: { notes: string } }>,
+  reply: FastifyReply
+) {
+  const db = request.tenantDb;
+  const user = request.user;
+
+  if (!db) {
+    return reply.status(400).send({ error: 'Tenant Context Missing' });
+  }
+  
+  if (!user) {
+    return reply.status(401).send({ error: 'Unauthorized' });
+  }
+
+  try {
+    const applicationId = request.params.id;
+    const { notes } = request.body;
+
+    if (notes && notes.length > 10000) {
+      return reply.status(400).send({ error: 'Notes cannot exceed 10KB in length' });
+    }
+
+    const updated = await db('applications')
+      .where({ id: applicationId })
+      .update({ recruiter_notes: notes, updated_at: db.fn.now() })
+      .returning(['id', 'recruiter_notes']);
+
+    if (updated.length === 0) {
+      return reply.status(404).send({ error: 'Application not found' });
+    }
+
+    return reply.send({ success: true, data: updated[0] });
+  } catch (error: any) {
+    request.log.error(error);
+    return reply.status(500).send({ error: 'Failed to update application notes' });
+  }
+}

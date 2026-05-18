@@ -63,6 +63,7 @@ export interface Application {
   stage: number;
   stage1_score: number | null;
   stage1_diagnostics?: Record<string, unknown> | null;
+  recruiter_notes?: string | null;
   submitted_at: string;
   updated_at: string;
   years_of_experience?: number | null;

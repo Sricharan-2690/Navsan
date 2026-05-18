@@ -125,6 +125,7 @@ export type ApplicationReport = {
   submittedAt?: string | null;
   updatedAt?: string | null;
   formData?: Record<string, unknown> | null;
+  recruiterNotes?: string | null;
 };
 
 export type RecruiterActionType =

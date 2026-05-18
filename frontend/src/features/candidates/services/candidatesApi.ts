@@ -48,3 +48,11 @@ export async function postRecruiterAction(applicationId: string, action: Recruit
     throw toApiRequestError(error);
   }
 }
+
+export async function patchApplicationNotes(applicationId: string, notes: string): Promise<void> {
+  try {
+    await api.patch(`/v1/applications/${encodeURIComponent(applicationId)}/notes`, { notes });
+  } catch (error) {
+    throw toApiRequestError(error);
+  }
+}

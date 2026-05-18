@@ -1,7 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { createActionController, getDashboardMetricsController, listScreeningResultsController } from './recruiter.controller.js';
+import { createActionController, getDashboardMetricsController, listScreeningResultsController, updateApplicationNotesController } from './recruiter.controller.js';
 import { tenantContextMiddleware } from '../../middleware/tenantContext.js';
 import { authGuard } from '../../middleware/authGuard.js';
+import { requireRole } from '../../middleware/roleGuard.js';
 import { RecruiterActionInput } from './recruiter.types.js';
 
 export async function recruiterRoutes(app: FastifyInstance) {
@@ -24,5 +25,12 @@ export async function recruiterRoutes(app: FastifyInstance) {
     '/screening-results',
     { preHandler: [tenantContextMiddleware, authGuard] },
     listScreeningResultsController
+  );
+
+  // PATCH notes — recruiter only
+  app.patch<{ Params: { id: string }; Body: { notes: string } }>(
+    '/applications/:id/notes',
+    { preHandler: [tenantContextMiddleware, authGuard, requireRole(['recruiter', 'super_admin'])] },
+    updateApplicationNotesController
   );
 }

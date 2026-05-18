@@ -3,6 +3,7 @@ import {
   fetchApplicationReport,
   fetchCandidate,
   fetchCandidates,
+  patchApplicationNotes,
   postRecruiterAction,
 } from '@/features/candidates/services/candidatesApi';
 import { postEscalation, type EscalationPayload } from '@/features/candidates/services/escalationApi';
@@ -59,6 +60,16 @@ export function useEscalateToHm(applicationId: string) {
         queryClient.invalidateQueries({ queryKey: ['jobs'] }),
         queryClient.invalidateQueries({ queryKey: ['candidates'] }),
       ]);
+    },
+  });
+}
+
+export function useUpdateApplicationNotes(applicationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (notes: string) => patchApplicationNotes(applicationId, notes),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['applications', applicationId] });
     },
   });
 }

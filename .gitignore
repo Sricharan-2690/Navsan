@@ -43,6 +43,8 @@ api/AntigravityFiles
 api/AntigravityFiles/**
 
 # Internal docs (review logs, audits, scratch notes — never committed)
+task.md
+**/task.md
 BUGS.md
 **/BUGS.md
 REVIEW.md
