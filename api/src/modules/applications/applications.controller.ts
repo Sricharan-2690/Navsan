@@ -122,7 +122,7 @@ export async function submitApplicationController(request: FastifyRequest, reply
   }
 
   // --- Mandatory Skill Assessment Validation ---
-  const formattedJob = formatJobResponse(job);
+  const formattedJob = await formatJobResponse(db, job);
   const coreSkills = Array.isArray(formattedJob.core_skills)
     ? formattedJob.core_skills
     : [];
@@ -382,7 +382,7 @@ export async function submitAudioController(
 
   const jobId = applicationRow.job_id;
   const job = await db('jobs').where({ id: jobId }).first();
-  const jobDetails = job ? formatJobResponse(job) : null;
+  const jobDetails = job ? await formatJobResponse(db, job) : null;
 
   // Per LLD: parsed resume data lives in-memory during Stage 2 processing;
   // it isn't persisted in the API. The AI pipeline downloads the resume blob
@@ -471,7 +471,7 @@ export async function triggerScreeningController(
       application_id: applicationData.application.id,
       resume_blob_url: applicationData.application.resume_blob_url,
       job_id: applicationData.application.job_id,
-      job_details: job ? formatJobResponse(job) : null,
+      job_details: job ? await formatJobResponse(db, job) : null,
       tenant_db_name: request.tenant?.db_name,
     });
   }
@@ -503,7 +503,7 @@ export async function triggerAnalysisController(
   });
 
   const job = await db('jobs').where({ id: applicationData.application.job_id }).first();
-  const jobDetails = job ? formatJobResponse(job) : null;
+  const jobDetails = job ? await formatJobResponse(db, job) : null;
   const transcript = applicationData.questions_and_transcript?.transcript || (HARDCODE_STAGE2_TRANSCRIPT_APPLICATION_IDS.has(applicationData.application.id)
     ? buildHardcodedStage2Transcript()
     : undefined);

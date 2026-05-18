@@ -368,18 +368,40 @@ export async function internalQuestionsCallbackController(request: FastifyReques
     
     // Upsert the questions into the job_question_pools table
     const existingPool = await tenantDb('job_question_pools').where({ job_id }).first();
-    
+
+    const parseExisting = (raw: any): any[] => {
+      if (Array.isArray(raw)) return raw;
+      if (typeof raw === 'string') {
+        try {
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+      return [];
+    };
+
+    let finalQuestions = questions;
+    if (existingPool) {
+      const existingQuestions = parseExisting(existingPool.questions);
+      const userProvided = existingQuestions.filter((q: any) => q?.source === 'user_provided');
+      finalQuestions = [...userProvided, ...questions];
+    }
+
     if (existingPool) {
       await tenantDb('job_question_pools')
         .where({ job_id })
         .update({
-          questions: JSON.stringify(questions),
+          questions: JSON.stringify(finalQuestions),
           updated_at: tenantDb.fn.now()
         });
     } else {
       await tenantDb('job_question_pools').insert({
         job_id,
-        questions: JSON.stringify(questions)
+        questions: JSON.stringify(finalQuestions),
+        created_at: tenantDb.fn.now(),
+        updated_at: tenantDb.fn.now(),
       });
     }
 

@@ -39,6 +39,7 @@ export type CreateJobPayload = {
   department: string;
   location: string;
   match_threshold: number;
+  stage2_questions?: string[];
   opening_date: string;
   closing_date: string;
   work_type: string;

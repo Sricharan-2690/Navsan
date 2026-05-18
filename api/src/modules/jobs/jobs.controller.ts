@@ -81,11 +81,11 @@ export async function createJobController(
       job_id: job.id,
       tenant_id: request.tenant?.id,
       tenant_db_name: request.tenant?.db_name,
-      job_details: formatJobResponse(job)
+      job_details: await formatJobResponse(db, job)
     });
   }
 
-  return reply.status(201).send(job);
+  return reply.status(201).send(await formatJobResponse(db, job));
 }
 
 export async function listJobsController(
@@ -101,8 +101,16 @@ export async function listJobsController(
   };
 
   const jobs = await listJobsService(db, filters);
-  const formattedJobs = jobs.map(formatJobResponse);
-  
+  // Batch-fetch all pools in one query to avoid N+1.
+  const jobIds = jobs.map((j: any) => j.id);
+  const pools = jobIds.length > 0
+    ? await db('job_question_pools').whereIn('job_id', jobIds)
+    : [];
+  const poolByJobId = new Map<string, any>(pools.map((p: any) => [p.job_id, p]));
+  const formattedJobs = await Promise.all(
+    jobs.map((job: any) => formatJobResponse(db, job, poolByJobId.get(job.id))),
+  );
+
   return reply.send({
     tenant: request.tenant,
     jobs: formattedJobs
@@ -128,7 +136,7 @@ export async function getJobController(
   if (!job) return reply.status(404).send({ error: 'Job not found' });
 
   return reply.send(
-    request.user ? formatJobResponse(job) : formatPublicJobResponse(job),
+    request.user ? await formatJobResponse(db, job) : formatPublicJobResponse(job),
   );
 }
 
@@ -146,7 +154,7 @@ export async function updateJobController(
     'match_threshold', 'opening_date', 'closing_date', 'work_type', 'employment_type',
     'required_experience_years', 'salary_range', 'skill_requirement_level',
     'onboarding_training', 'core_skills', 'evaluation_criteria', 'red_flags',
-    'nice_to_have', 'candidate_expectation'
+    'nice_to_have', 'candidate_expectation', 'stage2_questions'
   ];
 
   // First, extract from nested job_posting if present (as a baseline)
@@ -196,8 +204,8 @@ export async function updateJobController(
 
   const job = await updateJobService(db, request.params.id, updateData);
   if (!job) return reply.status(404).send({ error: 'Job not found' });
-  
-  return reply.send(formatJobResponse(job));
+
+  return reply.send(await formatJobResponse(db, job));
 }
 
 export async function closeJobController(

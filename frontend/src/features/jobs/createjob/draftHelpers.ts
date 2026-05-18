@@ -193,6 +193,7 @@ export function draftToPayload(draft: Draft): CreateJobPayload {
     department: draft.department.trim() || 'General',
     location: draft.location.trim() || '',
     match_threshold: clampThreshold(draft.threshold),
+    stage2_questions: uniqueList(draft.stage2Questions),
     opening_date: dateToIso(draft.openingDate, now),
     closing_date: dateToIso(draft.closingDate, closingFallback),
     work_type: draft.workType,

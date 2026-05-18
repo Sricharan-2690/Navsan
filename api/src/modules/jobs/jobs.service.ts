@@ -1,4 +1,5 @@
 import { Knex } from 'knex';
+import { randomUUID } from 'crypto';
 import {
   Job,
   JobCandidate,
@@ -51,15 +52,32 @@ export async function createJobService(
   input: JobInput,
   userId: string,
 ): Promise<Job> {
-  const { scalars, metadata } = splitJobMetadata(input);
-  const [job] = await db('jobs')
-    .insert({
-      ...scalars,
-      created_by: userId,
-      job_metadata: JSON.stringify(metadata),
-    })
-    .returning('*');
-  return job;
+  return await db.transaction(async (trx) => {
+    const { scalars, metadata } = splitJobMetadata(input);
+    const { stage2_questions, ...restScalars } = scalars as Record<string, any>;
+    const normalizedStage2Questions =
+      stage2_questions === undefined
+        ? undefined
+        : stage2_questions === null
+          ? []
+          : normalizeStage2Questions(stage2_questions);
+
+    const [job] = await trx('jobs')
+      .insert({
+        ...restScalars,
+        created_by: userId,
+        job_metadata: JSON.stringify(metadata),
+      })
+      .returning('*');
+
+    // Seed user-provided questions into job_question_pools so Stage 2 uses them
+    // immediately (before AI-generated questions arrive).
+    if (Array.isArray(normalizedStage2Questions) && normalizedStage2Questions.length > 0) {
+      await upsertUserProvidedQuestions(trx, job.id, normalizedStage2Questions);
+    }
+
+    return job;
+  });
 }
 
 export async function listJobsService(
@@ -151,22 +169,32 @@ export async function updateJobService(
   id: string,
   input: JobUpdateInput,
 ): Promise<Job | undefined> {
-  const { scalars, metadata } = splitJobMetadata(input);
+  return await db.transaction(async (trx) => {
+    const { scalars, metadata } = splitJobMetadata(input);
+    const { stage2_questions, ...restScalars } = scalars as Record<string, any>;
 
-  // Partial-update semantics: merge into the existing JSONB so unrelated
-  // sibling keys aren't wiped. The `||` operator concatenates JSONB objects.
-  const updatePayload: Record<string, unknown> = {
-    ...scalars,
-    updated_at: db.fn.now(),
-  };
-  if (Object.keys(metadata).length > 0) {
-    updatePayload.job_metadata = db.raw('job_metadata || ?::jsonb', [
-      JSON.stringify(metadata),
-    ]);
-  }
+    // Partial-update semantics: merge into the existing JSONB so unrelated
+    // sibling keys aren't wiped. The `||` operator concatenates JSONB objects.
+    const updatePayload: Record<string, unknown> = {
+      ...restScalars,
+      updated_at: trx.fn.now(),
+    };
+    if (Object.keys(metadata).length > 0) {
+      updatePayload.job_metadata = trx.raw('job_metadata || ?::jsonb', [
+        JSON.stringify(metadata),
+      ]);
+    }
 
-  const [job] = await db('jobs').where({ id }).update(updatePayload).returning('*');
-  return job;
+    const [job] = await trx('jobs').where({ id }).update(updatePayload).returning('*');
+
+    // Only touch job_question_pools when stage2_questions is explicitly provided.
+    if (stage2_questions !== undefined) {
+      const normalized = stage2_questions === null ? [] : normalizeStage2Questions(stage2_questions);
+      await upsertUserProvidedQuestions(trx, id, normalized);
+    }
+
+    return job;
+  });
 }
 
 export async function closeJobService(db: Knex, id: string): Promise<void> {
@@ -238,10 +266,19 @@ export async function getJobCandidatesService(db: Knex, jobId: string): Promise<
  * `job.salary_range` keep working — and also exposes the canonical nested
  * `job_posting` shape the recruiter UI built against.
  */
-export function formatJobResponse(job: any) {
+export async function formatJobResponse(db: Knex, job: any, preloadedPool?: any) {
   const meta: JobMetadata = job?.job_metadata ?? {};
+
+  // preloadedPool lets list callers skip the per-job query (avoids N+1).
+  const pool = preloadedPool ?? await db('job_question_pools').where({ job_id: job.id }).first();
+  const userProvidedQuestions = pool
+    ? parsePoolQuestions(pool.questions).filter((q: any) => q?.source === 'user_provided')
+    : [];
+  const stage2Questions = userProvidedQuestions.map((q: any) => q.question_text);
+
   return {
     ...job,
+    stage2_questions: normalizeStage2Questions(stage2Questions),
     // Backward-compat: expose the metadata fields flat at the top level too.
     // Future consumers should read from `job_metadata` directly.
     salary_range: meta.salary_range ?? null,
@@ -272,6 +309,60 @@ export function formatJobResponse(job: any) {
       match_threshold: job.match_threshold,
     },
   };
+}
+
+function normalizeStage2Questions(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const questions = [...new Set(value.map((q) => String(q ?? '').trim()).filter(Boolean))];
+  if (questions.length > 50) {
+    console.warn(`[normalizeStage2Questions] Truncating ${questions.length} questions to 50 (maximum allowed)`);
+  }
+  return questions.slice(0, 50);
+}
+
+type JobQuestionPoolQuestion = {
+  qid: string;
+  skill_name?: string;
+  difficulty?: string;
+  question_text: string;
+  expected_keywords?: string[];
+  source?: string;
+};
+
+function parsePoolQuestions(raw: any): JobQuestionPoolQuestion[] {
+  if (Array.isArray(raw)) return raw as JobQuestionPoolQuestion[];
+  if (typeof raw === 'string') return safeJsonParse<JobQuestionPoolQuestion[]>(raw, []);
+  return [];
+}
+
+async function upsertUserProvidedQuestions(db: Knex, jobId: string, questions: string[]): Promise<void> {
+  const existingPool = await db('job_question_pools').where({ job_id: jobId }).first();
+  const existingQuestions = existingPool ? parsePoolQuestions(existingPool.questions) : [];
+
+  const aiQuestions = existingQuestions.filter((q) => q?.source !== 'user_provided');
+  const userProvided: JobQuestionPoolQuestion[] = questions.map((text) => ({
+    qid: randomUUID(),
+    skill_name: 'General',
+    difficulty: 'General',
+    question_text: text,
+    expected_keywords: [],
+    source: 'user_provided',
+  }));
+
+  const finalQuestions = [...userProvided, ...aiQuestions];
+
+  if (existingPool) {
+    await db('job_question_pools')
+      .where({ job_id: jobId })
+      .update({ questions: JSON.stringify(finalQuestions), updated_at: db.fn.now() });
+  } else {
+    await db('job_question_pools').insert({
+      job_id: jobId,
+      questions: JSON.stringify(finalQuestions),
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+  }
 }
 
 // Strips AI thresholds, scoring weights, disqualifier rules, and pipeline counts.
