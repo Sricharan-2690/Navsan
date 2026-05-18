@@ -8,6 +8,7 @@ import {
   validateApplyPayload,
   type ExternalApplyPayload,
 } from '@/features/candidate-portal/services/applyApi';
+import type { Job } from '@/shared/types/domain';
 import { useTenant } from '@/features/tenant/TenantContext';
 import { Pill } from '@/shared/ui/Pill';
 import { ToneBanner } from '@/shared/ui/ToneBanner';
@@ -127,6 +128,12 @@ export function ExternalApplyPage() {
   if (!jobQuery.data) return null;
 
   const job = jobQuery.data;
+
+  // Early gate — show a closed/paused template before rendering the form
+  if (job.status !== 'open') {
+    return <JobClosedPage job={job} />;
+  }
+
   const currency = (job.salaryRange?.currency ?? '').trim() || 'INR';
   const country = deriveCountryFromLocation(job.location);
 
@@ -647,5 +654,56 @@ function Checkbox({
         {error && <span className="ml-2 text-[11.5px] text-bad-700">{error}</span>}
       </span>
     </label>
+  );
+}
+
+// ── Closed / Paused job template ──────────────────────────────────────────────
+function JobClosedPage({ job }: { job: Job }) {
+  const { tenant } = useTenant();
+  const isPaused = job.status === 'paused';
+
+  return (
+    <div className="min-h-screen bg-background pb-16 text-ink">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-5 py-3 text-[13px]">
+          <span className="font-semibold tracking-tight text-ink">{tenant?.name ?? 'Careers'}</span>
+          <span className="text-muted-2">·</span>
+          <span className="text-muted">Apply</span>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-2xl px-5 py-8">
+        <Link to="/" className="tb-focus mb-4 inline-block text-[13px] text-muted hover:text-ink">
+          ← All roles
+        </Link>
+
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">
+          {job.title}
+        </h1>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+          {job.department && <Pill tone="neutral">{job.department}</Pill>}
+          {job.location && <span>{job.location}</span>}
+          {job.workType && (
+            <>
+              <span className="text-muted-2">·</span>
+              <span>{job.workType}</span>
+            </>
+          )}
+        </div>
+
+        <div className="mt-8 rounded-md border border-accent-line bg-accent-soft px-5 py-4">
+          <p className="text-[15px] font-semibold leading-snug tracking-tight text-ink">
+            {isPaused
+              ? 'Applications for this role are temporarily unavailable.'
+              : 'This role is no longer accepting applications.'}
+          </p>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">
+            {isPaused
+              ? 'New applications cannot be submitted until this posting is active again.'
+              : 'New applications cannot be submitted for this position.'}
+          </p>
+        </div>
+      </main>
+    </div>
   );
 }
