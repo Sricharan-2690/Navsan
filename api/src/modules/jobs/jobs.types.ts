@@ -36,6 +36,7 @@ export interface JobInput {
   location?: string;
   match_threshold?: number;
   stage2_questions?: string[] | null;
+  hiring_manager_id?: string;
   // Scalar columns
   opening_date?: string;
   closing_date?: string;
@@ -85,6 +86,7 @@ export interface JobUpdateInput {
   status?: 'active' | 'paused' | 'closed';
   match_threshold?: number;
   stage2_questions?: string[] | null;
+  hiring_manager_id?: string;
   opening_date?: string;
   closing_date?: string;
   work_type?: string;
@@ -116,6 +118,7 @@ export interface Job {
   status: string;
   match_threshold: number;
   created_by: string | null;
+  hiring_manager_id: string | null;
   created_at: string;
   opening_date: string;
   closing_date: string | null;

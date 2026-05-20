@@ -19,6 +19,7 @@ import { envConfig } from '../../config/env.js';
 import { sendEmailQueue } from '../../queue/bullmq.js';
 
 import { verifyRecaptcha } from '../../utils/recaptcha.js';
+import { performRecruiterAction, RecruiterActionError } from '../recruiter/recruiter.service.js';
 
 /** Dev/testing: force a fixed Stage 2 transcript for specific application IDs only. */
 const HARDCODE_STAGE2_TRANSCRIPT_APPLICATION_IDS = new Set<string>([
@@ -301,7 +302,7 @@ export async function listApplicationsController(
   const db = request.tenantDb;
   if (!db) return reply.status(400).send({ error: 'Tenant context missing' });
 
-  const page  = Math.max(1, parseInt(request.query.page  || '1',  10));
+  const page = Math.max(1, parseInt(request.query.page || '1', 10));
   const limit = Math.min(100, Math.max(1, parseInt(request.query.limit || '20', 10)));
 
   const result = await listApplicationsService(db, page, limit);
@@ -386,7 +387,7 @@ export async function submitAudioController(
     } else if (part.type === 'field' && part.fieldname === 'form_responses') {
       try {
         formResponses = safeJsonParse(part.value as string, {});
-      } catch(e) {}
+      } catch (e) { }
     }
   }
 
@@ -706,7 +707,7 @@ export async function updateApplicationController(
         }
       }
       if (Object.keys(reportUpdate).length > 0) {
-         await db('ai_reports').where({ application_id: applicationId }).update(reportUpdate);
+        await db('ai_reports').where({ application_id: applicationId }).update(reportUpdate);
       }
     }
 
@@ -748,7 +749,7 @@ export async function updateApplicationController(
     if (Object.keys(appUpdate).length > 0) {
       try {
         await db('applications').where({ id: applicationId }).update({ ...appUpdate, updated_at: db.fn.now() });
-      } catch(e) {
+      } catch (e) {
         request.log.error(e, 'Failed sanitized flat update');
       }
     }
@@ -762,4 +763,51 @@ export async function updateApplicationController(
   }
 
   return reply.send({ message: 'Application updated successfully', data: updatedData });
+}
+
+export async function escalateApplicationController(
+  request: FastifyRequest<{ Params: { id: string }; Body: { target: string; note?: string } }>,
+  reply: FastifyReply
+) {
+  const db = request.tenantDb;
+  const user = request.user;
+
+  if (!db) {
+    return reply.status(400).send({ error: 'Tenant context missing' });
+  }
+  if (!user) {
+    return reply.status(401).send({ error: 'Unauthorized' });
+  }
+
+  const { target, note } = request.body;
+
+  if (!target || target.trim().length === 0) {
+    return reply.status(400).send({ error: 'Escalation target is required' });
+  }
+  if (note && note.length > 1000) {
+    return reply.status(400).send({ error: 'Escalation note cannot exceed 1000 characters' });
+  }
+
+  try {
+    const actionRecord = await performRecruiterAction(
+      db,
+      request.params.id,
+      user.id,
+      {
+        action: 'escalate_to_hm',
+        reason: `Escalated to ${target}${note ? `: ${note}` : ''}`
+      }
+    );
+
+    return reply.status(201).send(actionRecord);
+  } catch (error: any) {
+    if (error instanceof RecruiterActionError) {
+      return reply.status(error.statusCode).send({ error: error.message });
+    }
+    if (error.message === 'Application not found') {
+      return reply.status(404).send({ error: error.message });
+    }
+    request.log.error(error);
+    return reply.status(500).send({ error: 'Failed to escalate application' });
+  }
 }

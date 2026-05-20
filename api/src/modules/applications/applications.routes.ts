@@ -4,7 +4,7 @@ import {
   getApplicationController, getApplicationResumeController, submitAudioController, 
   verifyStage2TokenController, triggerScreeningController,
   triggerAnalysisController, getApplicationStatusController,
-  updateApplicationController
+  updateApplicationController, escalateApplicationController
 } from './applications.controller.js';
 import { tenantContextMiddleware } from '../../middleware/tenantContext.js';
 import { authGuard } from '../../middleware/authGuard.js';
@@ -102,6 +102,13 @@ export async function applicationsRoutes(app: FastifyInstance) {
     '/applications/:id',
     { preHandler: [tenantContextMiddleware, authGuard] },
     updateApplicationController
+  );
+
+  // Phase 9: Escalate to Hiring Manager
+  app.post<{ Params: { id: string }; Body: { target: string; note?: string } }>(
+    '/applications/:id/escalate',
+    { preHandler: [tenantContextMiddleware, authGuard] },
+    escalateApplicationController
   );
 }
 

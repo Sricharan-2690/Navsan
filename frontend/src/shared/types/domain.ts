@@ -136,7 +136,8 @@ export type RecruiterActionType =
   | 'hr_round'
   | 'offer'
   | 'selected'
-  | 'rejected';
+  | 'rejected'
+  | 'escalate_to_hm';
 
 export type RecruiterAction = {
   action: RecruiterActionType;

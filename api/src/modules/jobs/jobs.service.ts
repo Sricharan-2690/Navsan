@@ -294,6 +294,7 @@ export async function formatJobResponse(db: Knex, job: any, preloadedPool?: any)
     nice_to_have: meta.nice_to_have ?? null,
     onboarding_training: meta.onboarding_training ?? null,
     candidate_expectation: meta.candidate_expectation ?? null,
+    hiring_manager_id: job.hiring_manager_id ?? null,
     job_posting: {
       role_overview: {
         job_title: job.title,
@@ -396,6 +397,7 @@ export function formatPublicJobResponse(job: any) {
     nice_to_have: meta.nice_to_have ?? null,
     onboarding_training: meta.onboarding_training ?? null,
     candidate_expectation: meta.candidate_expectation ?? null,
+    hiring_manager_id: job.hiring_manager_id ?? null,
     job_posting: {
       role_overview: {
         job_title: job.title,

@@ -154,7 +154,7 @@ export async function updateJobController(
     'match_threshold', 'opening_date', 'closing_date', 'work_type', 'employment_type',
     'required_experience_years', 'salary_range', 'skill_requirement_level',
     'onboarding_training', 'core_skills', 'evaluation_criteria', 'red_flags',
-    'nice_to_have', 'candidate_expectation', 'stage2_questions'
+    'nice_to_have', 'candidate_expectation', 'stage2_questions', 'hiring_manager_id'
   ];
 
   // First, extract from nested job_posting if present (as a baseline)

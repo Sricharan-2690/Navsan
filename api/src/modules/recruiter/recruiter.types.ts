@@ -6,7 +6,10 @@ export type RecruiterActionType =
   | 'hr_round'
   | 'offer'
   | 'selected'
-  | 'rejected';
+  | 'rejected'
+  | 'escalate_to_hm'
+  | 'hm_approve'
+  | 'hm_reject';
 
 export interface RecruiterActionInput {
   action: RecruiterActionType;
@@ -31,12 +34,18 @@ export const ACTION_TO_STATUS: Record<RecruiterActionType, string> = {
   offer: 'offer',
   selected: 'selected',
   rejected: 'rejected',
+  escalate_to_hm: 'review_ready',
+  hm_approve: 'shortlisted',
+  hm_reject: 'rejected',
 };
 
 export const VALID_RECRUITER_ACTIONS = Object.keys(ACTION_TO_STATUS) as RecruiterActionType[];
 
 export const ALLOWED_RECRUITER_TRANSITIONS: Record<string, RecruiterActionType[]> = {
-  review_ready: ['shortlisted', 'rejected'],
+  screening: ['rejected', 'escalate_to_hm'],
+  awaiting_audio: ['rejected', 'escalate_to_hm', 'hm_approve', 'hm_reject'],
+  processing: ['rejected', 'escalate_to_hm', 'hm_approve', 'hm_reject'],
+  review_ready: ['shortlisted', 'rejected', 'escalate_to_hm', 'hm_approve', 'hm_reject'],
   shortlisted: ['technical_interview', 'rejected'],
   technical_interview: ['hr_round', 'rejected'],
   hr_round: ['offer', 'rejected'],

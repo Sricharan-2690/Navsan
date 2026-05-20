@@ -10,7 +10,6 @@ export type EscalationPayload = {
 
 /**
  * Sends an escalation event for an application.
- * @TODO Backend endpoint POST /v1/applications/:id/escalate is not yet implemented.
  */
 export async function postEscalation(applicationId: string, payload: EscalationPayload): Promise<void> {
   try {

@@ -339,12 +339,14 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       await tenantDb('ai_agent_results').insert(agentInserts);
     }
 
-    // 6. Update application status to review_ready
+    // 6. Update application status to review_ready ONLY if it hasn't been manually resolved
+    // This handles the edge case where an HM or Recruiter approves/rejects before Stage 2 completes.
     await tenantDb('applications')
       .where({ id: application_id })
+      .whereNotIn('status', ['shortlisted', 'technical_interview', 'hr_round', 'offer', 'selected', 'rejected'])
       .update({ status: 'review_ready', updated_at: tenantDb.fn.now() });
 
-    request.log.info(`[Callback] Stage 2 complete (${gate_decision}) → app ${application_id} is review_ready (score: ${overallScore})`);
+    request.log.info(`[Callback] Stage 2 complete (${gate_decision}) → app ${application_id} AI report saved (status preserved if manually advanced)`);
 
     return reply.send({ status: 'ok' });
   }

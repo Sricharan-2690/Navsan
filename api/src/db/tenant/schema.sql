@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     status VARCHAR(20) DEFAULT 'active',
     match_threshold INTEGER DEFAULT 60,
     created_by UUID REFERENCES users(id),
+    hiring_manager_id UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     -- Scalar query targets (filter / sort / range / auto-close)
     opening_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),

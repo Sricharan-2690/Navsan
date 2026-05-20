@@ -56,4 +56,7 @@ export const envConfig = {
   CANDIDATE_SESSION_SECRET: process.env.CANDIDATE_SESSION_SECRET || 'dev-candidate-session-secret',
 
   LOG_LEVEL: process.env.LOG_LEVEL || 'info',
+
+  HM_SCORE_WEIGHT: process.env.HM_SCORE_WEIGHT ? Number(process.env.HM_SCORE_WEIGHT) : 0.7,
+  HM_RECENCY_WEIGHT: process.env.HM_RECENCY_WEIGHT ? Number(process.env.HM_RECENCY_WEIGHT) : 0.3,
 } as const;
