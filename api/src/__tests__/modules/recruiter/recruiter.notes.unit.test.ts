@@ -107,15 +107,15 @@ describe('updateApplicationNotesController — Unit', () => {
     });
   });
 
-  // ── Auth guard: missing db ─────────────────────────────────────────────────
-  it('TC-NOTES-02: returns 401 when tenantDb is missing', async () => {
+  // ── Tenant context: missing db ─────────────────────────────────────────────
+  it('TC-NOTES-02: returns 400 when tenantDb is missing', async () => {
     const request = makeRequest({ db: null });
     const reply = makeReply();
 
     await updateApplicationNotesController(request, reply);
 
-    expect(reply._statusCode).toBe(401);
-    expect(reply._payload).toMatchObject({ error: expect.stringContaining('Unauthorized') });
+    expect(reply._statusCode).toBe(400);
+    expect(reply._payload).toMatchObject({ error: expect.stringContaining('Tenant') });
   });
 
   // ── Auth guard: missing user ───────────────────────────────────────────────
