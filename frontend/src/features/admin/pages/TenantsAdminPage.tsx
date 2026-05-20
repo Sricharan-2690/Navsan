@@ -16,6 +16,8 @@ type FormState = {
   primaryColor: string;
   secondaryColor: string;
   logoUrl: string;
+  websiteUrl: string;
+  linkedinUrl: string;
 };
 
 const initialForm: FormState = {
@@ -26,6 +28,8 @@ const initialForm: FormState = {
   primaryColor: '#f97316',
   secondaryColor: '#0f172a',
   logoUrl: '',
+  websiteUrl: '',
+  linkedinUrl: '',
 };
 
 function slugify(value: string) {
@@ -56,6 +60,8 @@ function toPayload(form: FormState): CreateTenantInput {
     primary_color: form.primaryColor,
     secondary_color: form.secondaryColor,
     logo_url: form.logoUrl.trim() || undefined,
+    website_url: form.websiteUrl.trim() || undefined,
+    linkedin_url: form.linkedinUrl.trim() || undefined,
   };
 }
 
@@ -284,6 +290,22 @@ function NewTenantModal({
                 onChange={(e) => update('logoUrl', e.target.value)}
                 placeholder="https://..."
                 value={form.logoUrl}
+              />
+            </FormField>
+            <FormField label="Website URL" hint="optional">
+              <input
+                className="tb-focus h-10 w-full rounded-md border border-line bg-surface px-3 text-[14px] text-ink outline-none"
+                onChange={(e) => update('websiteUrl', e.target.value)}
+                placeholder="https://acme.com"
+                value={form.websiteUrl}
+              />
+            </FormField>
+            <FormField label="LinkedIn URL" hint="optional">
+              <input
+                className="tb-focus h-10 w-full rounded-md border border-line bg-surface px-3 text-[14px] text-ink outline-none"
+                onChange={(e) => update('linkedinUrl', e.target.value)}
+                placeholder="https://linkedin.com/company/acme"
+                value={form.linkedinUrl}
               />
             </FormField>
           </Fieldset>

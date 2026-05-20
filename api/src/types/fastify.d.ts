@@ -14,6 +14,8 @@ declare module 'fastify' {
         secondary_color?: string;
         custom_css?: string;
         favicon_url?: string;
+        website_url?: string | null;
+        linkedin_url?: string | null;
       };
     };
     tenantDb?: Knex;

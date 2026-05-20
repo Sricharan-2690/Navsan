@@ -17,7 +17,7 @@ export async function tenantContextMiddleware(
     .where({ 't.subdomain': subdomain, 't.status': 'active' })
     .select(
       't.id', 't.name', 't.subdomain', 't.db_name',
-      'b.logo_url', 'b.primary_color', 'b.secondary_color', 'b.custom_css', 'b.favicon_url'
+      'b.logo_url', 'b.primary_color', 'b.secondary_color', 'b.custom_css', 'b.favicon_url', 'b.website_url', 'b.linkedin_url'
     )
     .first();
 
@@ -36,6 +36,8 @@ export async function tenantContextMiddleware(
       secondary_color: tenant.secondary_color,
       custom_css: tenant.custom_css,
       favicon_url: tenant.favicon_url,
+      website_url: tenant.website_url,
+      linkedin_url: tenant.linkedin_url,
     }
   };
 

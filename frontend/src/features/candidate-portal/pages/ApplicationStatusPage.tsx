@@ -101,11 +101,21 @@ function statusCopy(status?: ApplicationStatusValue): CandidateSafeStatus {
 }
 
 
-function tenantWebsiteUrl(tenant: Tenant | null): string {
-  if (!tenant) return '#';
+// TODO: drop navsan fallbacks once tenant_branding.website_url/linkedin_url is backfilled.
+export function tenantWebsiteUrl(tenant: Tenant | null): string | null {
+  if (!tenant) return null;
+  if (tenant.branding?.websiteUrl) return tenant.branding.websiteUrl;
   const subdomain = tenant.subdomain?.trim();
-  if (subdomain) return `https://${subdomain}.talentbridge.io`;
-  return '#';
+  if (subdomain === 'navsan') return 'https://navsan.com/';
+  return null;
+}
+
+export function tenantLinkedinUrl(tenant: Tenant | null): string | null {
+  if (!tenant) return null;
+  if (tenant.branding?.linkedinUrl) return tenant.branding.linkedinUrl;
+  const subdomain = tenant.subdomain?.trim();
+  if (subdomain === 'navsan') return 'https://www.linkedin.com/company/navsan/posts/?feedView=all';
+  return null;
 }
 
 export function ApplicationStatusPage() {
@@ -125,6 +135,7 @@ export function ApplicationStatusPage() {
   const copy = statusCopy(query.data?.status);
   const tenantName = tenant?.name ?? 'Careers';
   const websiteHref = tenantWebsiteUrl(tenant);
+  const linkedinHref = tenantLinkedinUrl(tenant);
 
   return (
     <div className="min-h-screen bg-background pb-16 text-ink">
@@ -186,26 +197,32 @@ export function ApplicationStatusPage() {
               </div>
             </div>
 
-            <footer className="flex flex-col items-center gap-3 border-t border-line bg-surface-2/60 px-8 py-5 text-[13px] sm:flex-row sm:justify-between sm:px-14">
-              <a
-                href={websiteHref}
-                target="_blank"
-                rel="noreferrer"
-                className="tb-focus inline-flex items-center gap-1 font-semibold text-ink transition hover:text-accent-hover"
-              >
-                Visit {tenantName}
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
-              <a
-                href="https://www.linkedin.com/"
-                target="_blank"
-                rel="noreferrer"
-                className="tb-focus inline-flex items-center gap-1 font-medium text-muted transition hover:text-ink"
-              >
-                Follow us on LinkedIn
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
-            </footer>
+            {websiteHref || linkedinHref ? (
+              <footer className={`flex flex-col items-center gap-3 border-t border-line bg-surface-2/60 px-8 py-5 text-[13px] sm:flex-row sm:px-14 ${websiteHref && linkedinHref ? 'sm:justify-between' : 'sm:justify-center'}`}>
+                {websiteHref && (
+                  <a
+                    href={websiteHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="tb-focus inline-flex items-center gap-1 font-semibold text-ink transition hover:text-accent-hover"
+                  >
+                    Visit {tenantName}
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                )}
+                {linkedinHref && (
+                  <a
+                    href={linkedinHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="tb-focus inline-flex items-center gap-1 font-medium text-muted transition hover:text-ink"
+                  >
+                    Follow us on LinkedIn
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </footer>
+            ) : null}
           </article>
         ) : null}
 

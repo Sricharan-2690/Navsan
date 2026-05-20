@@ -10,6 +10,8 @@ export type TenantBranding = {
   secondaryColor: string;
   logoUrl?: string | null;
   faviconUrl?: string | null;
+  websiteUrl?: string | null;
+  linkedinUrl?: string | null;
 };
 
 export type Tenant = {

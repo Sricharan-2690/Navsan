@@ -10,6 +10,7 @@ import { applicationsRoutes } from './modules/applications/applications.routes.j
 import { adminRoutes } from './modules/admin/admin.routes.js';
 import { internalRoutes } from './modules/internal/internal.routes.js';
 import { recruiterRoutes } from './modules/recruiter/recruiter.routes.js';
+import { tenantRoutes } from './modules/tenant/tenant.routes.js';
 import { notificationWorker } from './queue/workers/notification.worker.js';
 import { aiProcessorWorker, fullAnalysisWorker } from './queue/workers/aiProcessor.worker.js';
 import { initScheduler, schedulerWorker } from './queue/scheduler.js';
@@ -115,6 +116,10 @@ app.register(internalRoutes, {
 
 app.register(recruiterRoutes, {
   prefix: `/${envConfig.API_VERSION}`,
+});
+
+app.register(tenantRoutes, {
+  prefix: `/${envConfig.API_VERSION}/tenant`,
 });
 
 

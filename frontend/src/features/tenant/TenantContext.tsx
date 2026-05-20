@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { Tenant } from '@/shared/types/domain';
 import { DEFAULT_BRANDING, resolveTenantId, tenantFromId } from '@/features/tenant/tenantResolution';
 import { setApiRuntime } from '@/shared/api/runtime';
+import { publicApi } from '@/shared/api/publicClient';
 
 type TenantContextValue = {
   tenant: Tenant | null;
@@ -58,6 +59,36 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     applyBranding(tenant);
     setApiRuntime({ tenantId: tenant?.id ?? null });
   }, [tenant]);
+
+  useEffect(() => {
+    if (!tenant?.id) return;
+    const requestedId = tenant.id;
+    let mounted = true;
+    publicApi.get('/v1/tenant/branding')
+      .then((res) => {
+        if (!mounted) return;
+        if (res.data?.branding) {
+          setTenantState((prev) => {
+            if (!prev || prev.id !== requestedId) return prev;
+            const apiBranding = res.data.branding;
+            const normalizedBranding = {
+              primaryColor: apiBranding.primary_color ?? prev.branding.primaryColor,
+              secondaryColor: apiBranding.secondary_color ?? prev.branding.secondaryColor,
+              logoUrl: apiBranding.logo_url ?? prev.branding.logoUrl,
+              faviconUrl: apiBranding.favicon_url ?? prev.branding.faviconUrl,
+              websiteUrl: apiBranding.website_url ?? prev.branding.websiteUrl,
+              linkedinUrl: apiBranding.linkedin_url ?? prev.branding.linkedinUrl,
+            };
+            const next = { ...prev, branding: normalizedBranding };
+            writeStoredTenant(next);
+            return next;
+          });
+        }
+      })
+      .catch((err) => console.error('Failed to fetch tenant branding', err));
+
+    return () => { mounted = false; };
+  }, [tenant?.id]);
 
   const value = useMemo(() => ({ tenant, setTenant }), [tenant]);
   return <TenantContext.Provider value={value}>{children}</TenantContext.Provider>;

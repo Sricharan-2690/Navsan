@@ -37,6 +37,9 @@ coverage.xml
 .pytest_cache/
 htmlcov/
 
+# Cursor
+.cursor/
+
 # Docker
 pgdata/
 

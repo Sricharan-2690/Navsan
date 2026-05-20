@@ -579,6 +579,7 @@ export async function getApplicationStatusController(
     status: appDetail.status,
     stage: appDetail.stage,
     stage1_score: appDetail.stage1_score,
+    updated_at: appDetail.updated_at,
   });
 }
 

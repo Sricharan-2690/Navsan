@@ -13,6 +13,8 @@ type CreateTenantBody = {
   secondary_color?: string;
   logo_url?: string;
   favicon_url?: string;
+  website_url?: string;
+  linkedin_url?: string;
 };
 
 function assertSuperAdmin(request: FastifyRequest, reply: FastifyReply): boolean {
@@ -50,6 +52,8 @@ export async function listTenantsController(request: FastifyRequest, reply: Fast
       'tenant_branding.primary_color',
       'tenant_branding.secondary_color',
       'tenant_branding.favicon_url',
+      'tenant_branding.website_url',
+      'tenant_branding.linkedin_url',
       'tenant_billing.plan_type',
       'tenant_billing.billing_cycle',
       'tenant_billing.amount',
@@ -121,6 +125,8 @@ export async function createTenantController(
       primary_color: request.body.primary_color || '#f97316',
       secondary_color: request.body.secondary_color || '#0f172a',
       favicon_url: request.body.favicon_url || null,
+      website_url: request.body.website_url || null,
+      linkedin_url: request.body.linkedin_url || null,
     });
 
     request.log.info({ step: 'tenant_created', tenant_id: tenant.id, db_name: sanitizedDbName });

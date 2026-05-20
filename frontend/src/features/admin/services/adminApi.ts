@@ -17,6 +17,8 @@ export type PlatformTenant = {
     faviconUrl?: string | null;
     primaryColor?: string | null;
     secondaryColor?: string | null;
+    websiteUrl?: string | null;
+    linkedinUrl?: string | null;
   };
   billing: {
     planType?: string | null;
@@ -36,6 +38,8 @@ export type CreateTenantInput = {
   secondary_color?: string;
   logo_url?: string;
   favicon_url?: string;
+  website_url?: string;
+  linkedin_url?: string;
 };
 
 type RawTenant = Record<string, unknown>;
@@ -68,6 +72,8 @@ export function normalizeTenant(raw: RawTenant): PlatformTenant {
       faviconUrl: asOptionalString(raw.favicon_url),
       primaryColor: asOptionalString(raw.primary_color),
       secondaryColor: asOptionalString(raw.secondary_color),
+      websiteUrl: asOptionalString(raw.website_url),
+      linkedinUrl: asOptionalString(raw.linkedin_url),
     },
     billing: {
       planType: asOptionalString(raw.plan_type),
