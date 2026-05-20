@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Tenant } from '@/shared/types/domain';
-import { DEFAULT_BRANDING, resolveTenantId, tenantFromId } from '@/features/tenant/tenantResolution';
+import { resolveTenantId, tenantFromId } from '@/features/tenant/tenantResolution';
+import { applyTenantBranding } from '@/features/tenant/tenantBranding';
 import { setApiRuntime } from '@/shared/api/runtime';
 import { publicApi } from '@/shared/api/publicClient';
 
@@ -38,15 +39,6 @@ function initialTenant(): Tenant | null {
   return id ? tenantFromId(id) : null;
 }
 
-function applyBranding(tenant: Tenant | null) {
-  const root = document.documentElement;
-  const branding = tenant?.branding ?? DEFAULT_BRANDING;
-  root.style.setProperty('--tb-accent', branding.primaryColor);
-  root.style.setProperty('--tb-accent-hover', branding.secondaryColor || branding.primaryColor);
-  root.style.setProperty('--tb-accent-soft', `color-mix(in srgb, ${branding.primaryColor} 8%, white)`);
-  root.style.setProperty('--tb-accent-line', `color-mix(in srgb, ${branding.primaryColor} 30%, white)`);
-}
-
 export function TenantProvider({ children }: { children: ReactNode }) {
   const [tenant, setTenantState] = useState<Tenant | null>(() => initialTenant());
 
@@ -56,7 +48,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    applyBranding(tenant);
+    applyTenantBranding(tenant);
     setApiRuntime({ tenantId: tenant?.id ?? null });
   }, [tenant]);
 

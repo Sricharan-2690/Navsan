@@ -27,8 +27,12 @@ import { SegmentedToggle } from './SegmentedToggle';
 import { Stage2QuestionsCard } from './Stage2QuestionsCard';
 import { WeightSlider } from './WeightSlider';
 
-const inputClass =
-  'tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none';
+// Shared chrome for draft form fields (border, surface, focus). Typography is composed per variant below.
+const baseInputClass =
+  'tb-focus w-full rounded-md border border-line bg-surface px-3 py-2 text-ink outline-none';
+
+const inputClass = `${baseInputClass} text-[14px]`;
+const titleInputClass = `${baseInputClass} text-[20px] font-semibold tracking-tight`;
 
 export function CreateJobDraftStep({
   initialDraft,
@@ -115,7 +119,7 @@ export function CreateJobDraftStep({
             type="text"
             value={draft.title}
             onChange={(e) => set('title', e.target.value)}
-            className="tb-focus w-full bg-transparent text-[20px] font-semibold tracking-tight text-ink outline-none"
+            className={titleInputClass}
           />
         </DraftCard>
 
