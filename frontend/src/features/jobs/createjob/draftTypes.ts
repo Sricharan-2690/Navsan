@@ -5,6 +5,9 @@ export type WorkType = 'Remote' | 'Onsite' | 'Hybrid';
 
 export type FlexibleCategory = { name: string; skills: string[] };
 
+/** Max characters for a flexible skill bucket label (serialized into job `requirements`). */
+export const FLEXIBLE_CATEGORY_NAME_MAX_LENGTH = 50;
+
 export type Draft = {
   title: string;
   department: string;

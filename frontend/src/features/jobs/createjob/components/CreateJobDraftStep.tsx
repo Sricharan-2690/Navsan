@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { createJob } from '@/features/jobs/services/jobsApi';
@@ -15,7 +15,12 @@ import {
   WORK_TYPE_OPTIONS,
   draftToPayload,
 } from '@/features/jobs/createjob/draftHelpers';
-import type { Draft, EmploymentType, WorkType } from '@/features/jobs/createjob/draftTypes';
+import {
+  FLEXIBLE_CATEGORY_NAME_MAX_LENGTH,
+  type Draft,
+  type EmploymentType,
+  type WorkType,
+} from '@/features/jobs/createjob/draftTypes';
 import { ChipEditor } from './ChipEditor';
 import { DraftCard } from './DraftCard';
 import { SegmentedToggle } from './SegmentedToggle';
@@ -37,6 +42,8 @@ export function CreateJobDraftStep({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(initialDraft);
+  const [newCatName, setNewCatName] = useState('');
+  const addCatInputRef = useRef<HTMLInputElement>(null);
 
   const publishMutation = useMutation({
     mutationFn: (payload: CreateJobPayload) => createJob(payload),
@@ -48,6 +55,41 @@ export function CreateJobDraftStep({
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
+
+  const trimmedNewCategory = newCatName.trim();
+  const showNewCategoryDuplicateHint =
+    draft.skillMatching === 'flexible' &&
+    trimmedNewCategory.length > 0 &&
+    draft.flexibleCategories.some(
+      (c) => c.name.toLowerCase() === trimmedNewCategory.toLowerCase(),
+    );
+  const showNewCategoryTooLongHint =
+    draft.skillMatching === 'flexible' &&
+    trimmedNewCategory.length > FLEXIBLE_CATEGORY_NAME_MAX_LENGTH;
+  const canAddCategory =
+    trimmedNewCategory.length > 0 &&
+    trimmedNewCategory.length <= FLEXIBLE_CATEGORY_NAME_MAX_LENGTH &&
+    !showNewCategoryDuplicateHint;
+  const newCategoryDescribedBy = [
+    showNewCategoryDuplicateHint ? 'new-cat-dup-hint' : null,
+    showNewCategoryTooLongHint ? 'new-cat-length-hint' : null,
+  ]
+    .filter(Boolean)
+    .join(' ') || undefined;
+
+  function addCategory(rawName: string, options?: { focusAfter?: boolean }): boolean {
+    const name = rawName.trim();
+    if (!name || name.length > FLEXIBLE_CATEGORY_NAME_MAX_LENGTH) return false;
+    if (
+      draft.flexibleCategories.some((c) => c.name.toLowerCase() === name.toLowerCase())
+    ) {
+      return false;
+    }
+    set('flexibleCategories', [...draft.flexibleCategories, { name, skills: [] }]);
+    setNewCatName('');
+    if (options?.focusAfter) addCatInputRef.current?.focus();
+    return true;
+  }
 
   function publish() {
     publishMutation.mutate(draftToPayload(draft));
@@ -180,14 +222,48 @@ export function CreateJobDraftStep({
             </div>
           ) : (
             <div className="mt-4 flex flex-col gap-3">
-              {draft.flexibleCategories.map((cat, idx) => (
+              {draft.flexibleCategories.map((cat) => (
                 <div key={cat.name}>
-                  <div className="mb-1 text-[12px] text-muted">{cat.name}</div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="text-[12px] text-muted">{cat.name}</span>
+                    <button
+                      type="button"
+                      title="Remove category"
+                      disabled={draft.flexibleCategories.length <= 1}
+                      onClick={() =>
+                        set(
+                          'flexibleCategories',
+                          draft.flexibleCategories.filter((c) => c.name !== cat.name),
+                        )
+                      }
+                      className="tb-focus group rounded p-1 text-muted transition hover:text-accent disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      {/* Trash icon — uses tenant accent orange on hover */}
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                        <path d="M10 11v6" />
+                        <path d="M14 11v6" />
+                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                      </svg>
+                    </button>
+                  </div>
                   <ChipEditor
                     values={cat.skills}
                     onChange={(v) => {
-                      const next = draft.flexibleCategories.map((c, i) =>
-                        i === idx ? { ...c, skills: v } : c,
+                      const next = draft.flexibleCategories.map((c) =>
+                        c.name === cat.name ? { ...c, skills: v } : c,
                       );
                       set('flexibleCategories', next);
                     }}
@@ -195,6 +271,61 @@ export function CreateJobDraftStep({
                   />
                 </div>
               ))}
+
+              {/* Add a new category */}
+              <div className="flex flex-col gap-1 pt-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={addCatInputRef}
+                    id="new-flexible-category-name"
+                    type="text"
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    maxLength={FLEXIBLE_CATEGORY_NAME_MAX_LENGTH}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addCategory(newCatName);
+                      }
+                    }}
+                    placeholder="New category name…"
+                    aria-invalid={showNewCategoryDuplicateHint || showNewCategoryTooLongHint}
+                    aria-describedby={newCategoryDescribedBy}
+                    className="tb-focus flex-1 rounded-md border border-dashed border-line bg-surface px-3 py-1.5 text-[13px] text-ink outline-none placeholder:text-muted aria-invalid:border-bad-100"
+                  />
+                  <button
+                    type="button"
+                    disabled={!canAddCategory}
+                    onClick={() => addCategory(newCatName, { focusAfter: true })}
+                    className="tb-focus inline-flex items-center gap-1 rounded-md border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    + Add category
+                  </button>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    {showNewCategoryDuplicateHint ? (
+                      <p id="new-cat-dup-hint" aria-live="polite" className="text-[12px] text-bad-700">
+                        This category already exists. Use a different name.
+                      </p>
+                    ) : showNewCategoryTooLongHint ? (
+                      <p id="new-cat-length-hint" aria-live="polite" className="text-[12px] text-bad-700">
+                        Category name must be {FLEXIBLE_CATEGORY_NAME_MAX_LENGTH} characters or fewer.
+                      </p>
+                    ) : null}
+                  </div>
+                  <span
+                    className={`shrink-0 font-mono text-[11px] tabular-nums ${
+                      newCatName.length >= FLEXIBLE_CATEGORY_NAME_MAX_LENGTH
+                        ? 'text-bad-700'
+                        : 'text-muted'
+                    }`}
+                    aria-live="polite"
+                  >
+                    {newCatName.length}/{FLEXIBLE_CATEGORY_NAME_MAX_LENGTH}
+                  </span>
+                </div>
+              </div>
             </div>
           )}
         </DraftCard>
