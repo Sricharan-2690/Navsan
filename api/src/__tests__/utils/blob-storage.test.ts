@@ -173,7 +173,7 @@ describe('Blob storage SAS signing', () => {
     it('signs only audio when resume is absent (edge)', () => {
       configureAzureCredentials();
       const audioUrl = SAMPLE_BLOB_URL.replace('/resume/', '/audio/');
-      const signed = signBlobUrlsForClient({ audio_blob_url: audioUrl });
+      const signed = signBlobUrlsForClient<{ resume_blob_url?: string; audio_blob_url?: string }>({ audio_blob_url: audioUrl });
       expect(signed.resume_blob_url).toBeUndefined();
       expect(signed.audio_blob_url).toContain('sig=');
     });
