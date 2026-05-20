@@ -9,6 +9,8 @@
     "test": "vitest",
     "provision:dev": "node dist/db/provisionDev.js",
     "migrate": "knex migrate:latest --knexfile knexfile.ts",
+    "migrate:tenants": "tsx src/db/migrateAllTenants.ts",
+    "migrate:tenants:prod": "node dist/db/migrateAllTenants.js",
     "migrate:make": "knex migrate:make --knexfile knexfile.ts"
   },
   "dependencies": {
