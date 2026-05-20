@@ -78,7 +78,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
       if (status === 'awaiting_audio') {
         const stage2Token = await generateStage2Token(application_id);
         
-        // ✅ PASS: Send Stage 2 invite
+        // PASS: Send Stage 2 invite
         await sendEmailQueue.add('stage2-invite', {
           to: candidate.email,
           subject: `🎉 Stage 2 Invitation — ${job?.title || 'Your Application'}`,
@@ -91,7 +91,7 @@ export async function internalCallbackController(request: FastifyRequest, reply:
         });
         request.log.info(`[Callback] Stage 1 PASS (score: ${score} >= ${threshold}) → stage2-invite sent to ${candidate.email}`);
       } else {
-        // ❌ FAIL: Send rejection email
+        // FAIL: Send rejection email
         await sendEmailQueue.add('stage1-rejected', {
           to: candidate.email,
           subject: `Update on your application — ${job?.title || 'Your Application'}`,

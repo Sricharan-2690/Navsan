@@ -2,7 +2,7 @@ import knex from 'knex';
 import { envConfig } from '../config/env.js';
 
 export const db = knex({
-    client: 'pg', // ✅ MUST be string
+    client: 'pg', // MUST be string
     connection: {
         host: envConfig.MASTER_DB_HOST,
         port: Number(envConfig.MASTER_DB_PORT),

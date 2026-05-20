@@ -113,7 +113,7 @@ async function seedAiResults() {
       llm_provider: 'ollama',
     }).returning('*');
 
-    console.log(`\n✅ Inserted ai_reports row:  report_id = ${report.id}`);
+    console.log(`\nInserted ai_reports row:  report_id = ${report.id}`);
 
     // 5. Insert individual agent results into ai_agent_results
     const agentRows = [
@@ -245,8 +245,8 @@ async function seedAiResults() {
     ];
 
     await tdb('ai_agent_results').insert(agentRows);
-    console.log(`✅ Inserted ${agentRows.length} ai_agent_results rows`);
-    console.log('\n📊 Summary:');
+    console.log(`Inserted ${agentRows.length} ai_agent_results rows`);
+    console.log('\nSummary:');
     console.log(`   application_id : ${application.id}`);
     console.log(`   report_id      : ${report.id}`);
     console.log(`   overall_score  : 72/100`);
