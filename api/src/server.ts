@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
 import { envConfig } from './config/env.js';
+import { isAzureBlobStorageConfigured } from './utils/blobStorage.js';
 
 import { healthRoutes } from './routes/health.routes.js';
 import { candidateRoutes } from './modules/candidate/candidate.routes.js';
@@ -123,6 +124,16 @@ app.register(recruiterRoutes, {
 
 
 
+
+if (!isAzureBlobStorageConfigured()) {
+  const msg =
+    'AZURE_STORAGE_ACCOUNT / AZURE_STORAGE_KEY are not set on the API — resume/audio links will be unsigned (PublicAccessNotPermitted on private storage). Set them in api/.env for local dev.';
+  if (envConfig.NODE_ENV === 'production') {
+    app.log.error(msg);
+  } else {
+    app.log.warn(msg);
+  }
+}
 
 const start = async () => {
   try {

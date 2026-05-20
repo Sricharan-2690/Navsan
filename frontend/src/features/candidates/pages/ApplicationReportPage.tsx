@@ -5,12 +5,14 @@ import { FullReport } from '@/features/candidates/components/DecisionCard/FullRe
 import { VerdictBanner } from '@/features/candidates/components/DecisionCard/VerdictBanner';
 import { deriveRecommendation } from '@/features/candidates/utils/recommendation';
 import { ErrorBlock, LoadingBlock } from '@/shared/ui/StateBlock';
+import { isApplicationId } from '@/shared/lib/url-guards';
 
 export function ApplicationReportPage() {
   const { jobId, applicationId } = useParams();
   const reportQuery = useApplicationReport(applicationId);
 
   if (!jobId || !applicationId) return <Navigate to="/queue" replace />;
+  if (!isApplicationId(applicationId)) return <Navigate to={`/jobs/${jobId}`} replace />;
   if (reportQuery.isLoading) return <LoadingBlock label="Loading full report" />;
   if (reportQuery.isError)
     return (

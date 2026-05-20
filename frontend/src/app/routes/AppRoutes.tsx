@@ -47,6 +47,9 @@ const ApplicationProfilePage = lazy(() =>
 const ApplicationReportPage = lazy(() =>
   import('@/features/candidates/pages/ApplicationReportPage').then((module) => ({ default: module.ApplicationReportPage })),
 );
+const ApplicationResumePage = lazy(() =>
+  import('@/features/candidates/pages/ApplicationResumePage').then((module) => ({ default: module.ApplicationResumePage })),
+);
 const SettingsAccountPage = lazy(() =>
   import('@/pages/SettingsAccountPage').then((module) => ({ default: module.SettingsAccountPage })),
 );
@@ -93,6 +96,7 @@ export function AppRoutes() {
             <Route path="/jobs/create/scratch" element={<CreateJobScratchPage />} />
             <Route path="/jobs/:jobId" element={<JobDetailPage />} />
             <Route path="/jobs/:jobId/candidates/:applicationId" element={<ApplicationProfilePage />} />
+            <Route path="/jobs/:jobId/candidates/:applicationId/resume" element={<ApplicationResumePage />} />
             <Route path="/jobs/:jobId/candidates/:applicationId/report" element={<ApplicationReportPage />} />
             <Route path="/candidates" element={<CandidatesPage />} />
             <Route path="/candidates/:id" element={<CandidateDetailPage />} />

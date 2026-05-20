@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeJobApplicantsResponse, normalizeJobsResponse } from '@/features/jobs/services/jobNormalizers';
 import { normalizeApplicationReport } from '@/features/candidates/services/candidateNormalizers';
+import { isAbsoluteHttpUrl } from '@/shared/lib/url-guards';
 
 describe('API response normalization', () => {
   it('maps jobs into stable frontend domain types', () => {
@@ -146,5 +147,44 @@ describe('API response normalization', () => {
 
     expect(applicants[0].status).toBe('submitted');
     expect(applicants[1].status).toBe('awaiting_audio');
+  });
+
+  it('maps signed resume_blob_url from the API into resumeUrl (positive)', () => {
+    const signedResume =
+      'https://devtbstorage.blob.core.windows.net/talentbridge/tenant/job/resume/file.pdf?sv=2022-11-02&sig=abc';
+    const report = normalizeApplicationReport({
+      application: {
+        id: '66666666-6666-6666-6666-666666666669',
+        status: 'review_ready',
+        resume_blob_url: signedResume,
+      },
+    });
+
+    expect(report.resumeUrl).toBe(signedResume);
+    expect(isAbsoluteHttpUrl(report.resumeUrl)).toBe(true);
+  });
+
+  it('maps legacy placeholder resume_blob_url without coercing it into a navigable link (negative)', () => {
+    const report = normalizeApplicationReport({
+      application: {
+        id: '66666666-6666-6666-6666-666666666669',
+        status: 'awaiting_audio',
+        resume_blob_url: 'blob_url_9',
+      },
+    });
+
+    expect(report.resumeUrl).toBe('blob_url_9');
+    expect(isAbsoluteHttpUrl(report.resumeUrl)).toBe(false);
+  });
+
+  it('leaves resumeUrl null when resume_blob_url is absent (neutral)', () => {
+    const report = normalizeApplicationReport({
+      application: {
+        id: '66666666-6666-6666-6666-666666666661',
+        status: 'screening',
+      },
+    });
+
+    expect(report.resumeUrl).toBeNull();
   });
 });

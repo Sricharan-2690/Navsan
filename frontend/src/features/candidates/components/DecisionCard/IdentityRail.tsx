@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import {
   Briefcase,
   ExternalLink,
@@ -97,7 +98,7 @@ function QuickLink({
   );
 }
 
-export function IdentityRail({ report }: { report: ApplicationReport }) {
+export function IdentityRail({ report, jobId }: { report: ApplicationReport; jobId?: string }) {
   const candidate = report.candidate;
   const fd = report.formData;
 
@@ -116,6 +117,10 @@ export function IdentityRail({ report }: { report: ApplicationReport }) {
   const relocate = pickFD(fd, 'relocation_status', 'relocationStatus');
   const linkedin = pickFD(fd, 'linkedin_url', 'linkedin', 'linkedinUrl');
   const portfolio = pickFD(fd, 'portfolio_url', 'portfolio', 'portfolioUrl');
+  const resumeViewPath =
+    jobId && report.applicationId
+      ? `/jobs/${jobId}/candidates/${report.applicationId}/resume`
+      : null;
 
   const phase = describeWorkflow(report.status, report.stage1Score, null);
   const waiting = relativeTime(report.updatedAt);
@@ -170,12 +175,15 @@ export function IdentityRail({ report }: { report: ApplicationReport }) {
       </div>
 
       <div className="flex flex-col gap-1.5 border-t border-line pt-4">
-        <QuickLink
-          href={report.resumeUrl ?? undefined}
-          icon={FileText}
-          label="Resume.pdf"
-          external
-        />
+        {resumeViewPath ? (
+          <Link
+            to={resumeViewPath}
+            className="tb-focus inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink transition hover:bg-surface-2"
+          >
+            <FileText className="h-3.5 w-3.5 text-muted-2" aria-hidden />
+            <span className="truncate">View resume</span>
+          </Link>
+        ) : null}
         <QuickLink href={linkedin} icon={LinkIcon} label="LinkedIn" external />
         <QuickLink href={portfolio} icon={Globe} label="Portfolio" external />
         {candidate?.email && (

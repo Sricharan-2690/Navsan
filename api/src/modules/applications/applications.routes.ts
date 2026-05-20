@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { 
   submitApplicationController, listApplicationsController, 
-  getApplicationController, submitAudioController, 
+  getApplicationController, getApplicationResumeController, submitAudioController, 
   verifyStage2TokenController, triggerScreeningController,
   triggerAnalysisController, getApplicationStatusController,
   updateApplicationController
@@ -72,6 +72,22 @@ export async function applicationsRoutes(app: FastifyInstance) {
     '/applications',
     { preHandler: [tenantContextMiddleware, authGuard] },
     listApplicationsController
+  );
+
+  // Recruiter: stream resume PDF with friendly JSON errors (avoids raw Azure XML in the browser)
+  app.get<{ Params: { id: string } }>(
+    '/applications/:id/resume',
+    {
+      preHandler: [tenantContextMiddleware, authGuard],
+      schema: {
+        params: {
+          type: 'object',
+          properties: { id: { type: 'string', format: 'uuid' } },
+          required: ['id'],
+        },
+      },
+    },
+    getApplicationResumeController,
   );
 
   // Phase 8: Fetch single application full report

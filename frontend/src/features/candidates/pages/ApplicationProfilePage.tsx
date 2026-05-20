@@ -26,6 +26,7 @@ import { VerdictBanner } from '@/features/candidates/components/DecisionCard/Ver
 import { useKeyboardShortcuts } from '@/shared/keyboard/useKeyboardShortcuts';
 import { ErrorBlock, LoadingBlock } from '@/shared/ui/StateBlock';
 import { canTakeRecruiterDecision } from '@/shared/lib/workflow';
+import { isApplicationId } from '@/shared/lib/url-guards';
 import type { RecruiterActionType } from '@/shared/types/domain';
 
 export function ApplicationProfilePage() {
@@ -133,6 +134,7 @@ export function ApplicationProfilePage() {
   );
 
   if (!jobId || !applicationId) return <Navigate to="/queue" replace />;
+  if (!isApplicationId(applicationId)) return <Navigate to={`/jobs/${jobId}`} replace />;
   if (reportQuery.isLoading) return <LoadingBlock label="Loading candidate report" />;
   if (reportQuery.isError)
     return <ErrorBlock message={reportQuery.error.message} onRetry={() => void reportQuery.refetch()} />;
@@ -182,7 +184,7 @@ export function ApplicationProfilePage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)_320px]">
         <div className="lg:sticky lg:top-6 lg:self-start">
-          <IdentityRail report={report} />
+          <IdentityRail report={report} jobId={jobId} />
         </div>
 
         <main className="flex min-w-0 flex-col gap-5">

@@ -5,7 +5,12 @@ import {
   getApplicationService, submitAudioService
 } from './applications.service.js';
 import { formatJobResponse } from '../jobs/jobs.service.js';
-import { uploadBlob } from '../../utils/blobStorage.js';
+import {
+  uploadBlob,
+  signBlobUrlsForClient,
+  downloadResumeBlob,
+  resumeErrorPayload,
+} from '../../utils/blobStorage.js';
 import { createCandidateService } from '../candidate/candidate.service.js';
 import { resumeScreenQueue, fullAnalysisQueue } from '../../queue/bullmq.js';
 import { generateAndStoreOTP, verifyOTP, saveMaskedId, generateProcessingUuid, getApplicationByStage2Token, invalidateStage2Token } from '../../utils/redisUtils.js';
@@ -303,6 +308,31 @@ export async function listApplicationsController(
   return reply.send(result);
 }
 
+export async function getApplicationResumeController(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const db = request.tenantDb;
+  if (!db) return reply.status(400).send({ error: 'Tenant context missing' });
+
+  const application = await db('applications').where({ id: request.params.id }).first();
+  if (!application) {
+    return reply.status(404).send({ error: 'Application not found', code: 'APPLICATION_NOT_FOUND' });
+  }
+
+  const result = await downloadResumeBlob(application.resume_blob_url);
+  if (!result.ok) {
+    const payload = resumeErrorPayload(result);
+    return reply.status(payload.statusCode).send({ error: payload.error, code: payload.code });
+  }
+
+  const safeName = (application.id as string).replace(/[^a-zA-Z0-9-]/g, '');
+  return reply
+    .header('Content-Type', result.contentType)
+    .header('Content-Disposition', `inline; filename="resume-${safeName}.pdf"`)
+    .send(result.buffer);
+}
+
 export async function getApplicationController(
   request: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply
@@ -312,6 +342,11 @@ export async function getApplicationController(
 
   const appDetail = await getApplicationService(db, request.params.id);
   if (!appDetail) return reply.status(404).send({ error: 'Application not found' });
+
+  // DB stores bare blob URLs; attach read SAS for recruiter UI (requires API storage keys).
+  if (appDetail.application) {
+    appDetail.application = signBlobUrlsForClient(appDetail.application, 60);
+  }
 
   return reply.send(appDetail);
 }
@@ -721,6 +756,9 @@ export async function updateApplicationController(
   // Fetch updated application using the service
   const { getApplicationService } = await import('./applications.service.js');
   const updatedData = await getApplicationService(db, applicationId);
+  if (updatedData?.application) {
+    updatedData.application = signBlobUrlsForClient(updatedData.application, 60);
+  }
 
   return reply.send({ message: 'Application updated successfully', data: updatedData });
 }

@@ -8,6 +8,7 @@ import {
 } from '@/features/candidates/services/candidatesApi';
 import { postEscalation, type EscalationPayload } from '@/features/candidates/services/escalationApi';
 import type { RecruiterAction } from '@/shared/types/domain';
+import { isApplicationId } from '@/shared/lib/url-guards';
 
 export function useCandidates() {
   return useQuery({
@@ -28,7 +29,7 @@ export function useApplicationReport(applicationId?: string) {
   return useQuery({
     queryKey: ['applications', applicationId],
     queryFn: () => fetchApplicationReport(applicationId!),
-    enabled: Boolean(applicationId),
+    enabled: isApplicationId(applicationId),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       return status === 'processing' || status === 'screening' ? 30_000 : false;

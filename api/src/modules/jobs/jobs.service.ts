@@ -9,6 +9,7 @@ import {
   JobUpdateInput,
 } from './jobs.types.js';
 import { safeJsonParse } from '../../utils/json.js';
+import { signBlobUrlsForClient } from '../../utils/blobStorage.js';
 
 // 'draft' is intentionally excluded — it is an admin-only internal state and must never surface in recruiter or candidate list views.
 const LISTABLE_JOB_STATUSES = ['active', 'paused', 'closed'] as const;
@@ -251,8 +252,13 @@ export async function getJobCandidatesService(db: Knex, jobId: string): Promise<
       stage: row.stage,
       stage1_score: row.stage1_score,
       stage1_diagnostics: row.stage1_diagnostics,
-      resume_blob_url: row.resume_blob_url,
-      audio_blob_url: row.audio_blob_url,
+      ...signBlobUrlsForClient(
+        {
+          resume_blob_url: row.resume_blob_url,
+          audio_blob_url: row.audio_blob_url,
+        },
+        60,
+      ),
       applied_at: row.applied_at,
       overall_score: row.overall_score,
       score_breakdown,
