@@ -92,7 +92,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex min-h-screen bg-background text-ink">
+    <div className="flex h-screen overflow-hidden bg-background text-ink">
       <aside className="flex w-60 flex-shrink-0 flex-col border-r border-line bg-surface">
         <div className="flex items-center gap-2.5 px-4 py-4">
           <div
@@ -107,27 +107,11 @@ export function AppShell() {
           </div>
         </div>
 
-        {isSuperAdmin ? (
-          <nav className="space-y-0.5 px-2 pt-1" aria-label="Primary">
-            <NavLink
-              to="/platform/tenants"
-              className={({ isActive }) =>
-                cn(
-                  'relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-ink',
-                  isActive &&
-                    "bg-accent-soft text-accent-700 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-accent before:content-['']",
-                )
-              }
-            >
-              <Building2 className="h-4 w-4" />
-              Tenants
-            </NavLink>
-          </nav>
-        ) : (
-          <>
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {isSuperAdmin ? (
             <nav className="space-y-0.5 px-2 pt-1" aria-label="Primary">
               <NavLink
-                to="/dashboard"
+                to="/platform/tenants"
                 className={({ isActive }) =>
                   cn(
                     'relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-ink',
@@ -136,86 +120,102 @@ export function AppShell() {
                   )
                 }
               >
-                <LayoutDashboard className="h-4 w-4" />
-                Dashboard
-              </NavLink>
-              <NavLink
-                to="/queue"
-                className={({ isActive }) =>
-                  cn(
-                    'relative flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-ink',
-                    isActive &&
-                      "bg-accent-soft text-accent-700 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-accent before:content-['']",
-                  )
-                }
-              >
-                <span className="flex items-center gap-2">
-                  <Inbox className="h-4 w-4" />
-                  Today's queue
-                </span>
-                {queueCount > 0 && (
-                  <span className="font-mono text-[11px] font-medium text-good-700">{queueCount}</span>
-                )}
-              </NavLink>
-              <NavLink
-                to="/jobs/create"
-                className={({ isActive }) =>
-                  cn(
-                    'relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-ink',
-                    isActive &&
-                      "bg-accent-soft text-accent-700 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-accent before:content-['']",
-                  )
-                }
-              >
-                <Plus className="h-4 w-4" />
-                New role
+                <Building2 className="h-4 w-4" />
+                Tenants
               </NavLink>
             </nav>
-
-            {pinnedJobs.length > 0 && (
-              <div className="mt-5 px-2">
-                <div className="mb-1 flex items-center gap-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-2">
-                  <Star className="h-3 w-3" />
-                  Pinned
+          ) : (
+            <>
+              <nav className="space-y-0.5 px-2 pt-1" aria-label="Primary">
+                <NavLink
+                  to="/dashboard"
+                  className={({ isActive }) =>
+                    cn(
+                      'relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-ink',
+                      isActive &&
+                        "bg-accent-soft text-accent-700 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-accent before:content-['']",
+                    )
+                  }
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  Dashboard
+                </NavLink>
+                <NavLink
+                  to="/queue"
+                  className={({ isActive }) =>
+                    cn(
+                      'relative flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-ink',
+                      isActive &&
+                        "bg-accent-soft text-accent-700 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-accent before:content-['']",
+                    )
+                  }
+                >
+                  <span className="flex items-center gap-2">
+                    <Inbox className="h-4 w-4" />
+                    Today's queue
+                  </span>
+                  {queueCount > 0 && (
+                    <span className="font-mono text-[11px] font-medium text-good-700">{queueCount}</span>
+                  )}
+                </NavLink>
+                <NavLink
+                  to="/jobs/create"
+                  className={({ isActive }) =>
+                    cn(
+                      'relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-ink',
+                      isActive &&
+                        "bg-accent-soft text-accent-700 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-accent before:content-['']",
+                    )
+                  }
+                >
+                  <Plus className="h-4 w-4" />
+                  New role
+                </NavLink>
+              </nav>
+  
+              {pinnedJobs.length > 0 && (
+                <div className="mt-5 px-2">
+                  <div className="mb-1 flex items-center gap-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-2">
+                    <Star className="h-3 w-3" />
+                    Pinned
+                  </div>
+                  <div className="space-y-0.5">
+                    {pinnedJobs.map((job) => (
+                      <PinnedRoleLink key={job.id} job={job} readyCount={readyByJob.get(job.id) ?? 0} />
+                    ))}
+                  </div>
                 </div>
-                <div className="space-y-0.5">
-                  {pinnedJobs.map((job) => (
-                    <PinnedRoleLink key={job.id} job={job} readyCount={readyByJob.get(job.id) ?? 0} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <NavLink
-              to="/jobs"
-              end
-              className={({ isActive }) =>
-                cn(
-                  'relative mx-2 mt-4 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13px] text-muted transition hover:bg-surface-2 hover:text-ink',
-                  isActive &&
-                    "bg-accent-soft text-accent-700 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-accent before:content-['']",
-                )
-              }
-            >
-              <span>All roles</span>
-              <span className="flex items-center gap-1.5">
-                <span className="font-mono text-[11px] text-muted-2">{totalRoles}</span>
-                <span className="text-[12px] text-muted-2">→</span>
-              </span>
-            </NavLink>
-
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="mx-2 mt-3 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12px] text-muted-2 transition hover:bg-surface-2 hover:text-muted"
-            >
-              <span>Search</span>
-              <KbdHint>⌘K</KbdHint>
-            </button>
-          </>
-        )}
-
-        <div className="flex-1" />
+              )}
+  
+              <NavLink
+                to="/jobs"
+                end
+                className={({ isActive }) =>
+                  cn(
+                    'relative mx-2 mt-4 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13px] text-muted transition hover:bg-surface-2 hover:text-ink',
+                    isActive &&
+                      "bg-accent-soft text-accent-700 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-accent before:content-['']",
+                  )
+                }
+              >
+                <span>All roles</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="font-mono text-[11px] text-muted-2">{totalRoles}</span>
+                  <span className="text-[12px] text-muted-2">→</span>
+                </span>
+              </NavLink>
+  
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="mx-2 mt-3 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12px] text-muted-2 transition hover:bg-surface-2 hover:text-muted"
+              >
+                <span>Search</span>
+                <KbdHint>⌘K</KbdHint>
+              </button>
+            </>
+          )}
+        </div>
 
         <NavLink
           to="/settings/account"
@@ -247,7 +247,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         <Outlet />
       </main>
 
