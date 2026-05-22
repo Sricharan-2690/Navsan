@@ -210,6 +210,31 @@ stages:
                         value: "${CANDIDATE_SESSION_SECRET_VALUE}"
                 ${optional_secrets}
                   template:
+                    initContainers:
+                      - name: db-migrate
+                        image: $(acrLoginServer)/$(apiImageRepository):${IMAGE_TAG}
+                        command:
+                          - sh
+                          - -c
+                          - node dist/db/runMasterMigrations.js && node dist/db/migrateAllTenants.js
+                        env:
+                          - name: NODE_ENV
+                            value: production
+                          - name: MASTER_DB_HOST
+                            value: "$(postgresHost)"
+                          - name: MASTER_DB_PORT
+                            value: "5432"
+                          - name: MASTER_DB_NAME
+                            value: "$(postgresDatabase)"
+                          - name: MASTER_DB_USER
+                            value: "$(postgresUser)"
+                          - name: MASTER_DB_PASSWORD
+                            secretRef: master-db-password
+                          - name: MASTER_DB_SSL
+                            value: "true"
+                        resources:
+                          cpu: 0.25
+                          memory: 0.5Gi
                     containers:
                       - name: $(apiContainerAppName)
                         image: $(acrLoginServer)/$(apiImageRepository):${IMAGE_TAG}

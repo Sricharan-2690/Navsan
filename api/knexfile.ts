@@ -14,7 +14,7 @@ const config: Knex.Config = {
   },
   migrations: {
     directory: './src/db/tenant/migrations',
-    extension: 'ts',
+    loadExtensions: ['.ts'],
   },
 };
 

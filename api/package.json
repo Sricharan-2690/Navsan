@@ -8,10 +8,11 @@
     "start": "node dist/server.js",
     "test": "vitest",
     "provision:dev": "node dist/db/provisionDev.js",
-    "migrate": "knex migrate:latest --knexfile knexfile.ts",
+    "migrate": "tsx node_modules/knex/bin/cli.js migrate:latest --knexfile knexfile.ts",
+    "migrate:master:prod": "node dist/db/runMasterMigrations.js",
     "migrate:tenants": "tsx src/db/migrateAllTenants.ts",
     "migrate:tenants:prod": "node dist/db/migrateAllTenants.js",
-    "migrate:make": "knex migrate:make --knexfile knexfile.ts"
+    "migrate:make": "tsx node_modules/knex/bin/cli.js migrate:make --knexfile knexfile.ts"
   },
   "dependencies": {
     "@azure/storage-blob": "^12.18.0",

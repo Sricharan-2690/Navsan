@@ -1,11 +1,23 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { Knex } from 'knex';
 import { db } from './knex.js';
 import { getTenantDb } from './getTenantDb.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(here, './tenant/migrations');
 const migrationExt = import.meta.url.endsWith('.js') ? 'js' : 'ts';
+
+// Re-extension knex_migrations entries to match the loader; avoids "corrupt directory" on .ts/.js drift.
+async function normalizeMigrationTracker(target: Knex): Promise<void> {
+  const hasTracker = await target.schema.hasTable('knex_migrations');
+  if (!hasTracker) return;
+  const otherExt = migrationExt === 'js' ? 'ts' : 'js';
+  await target.raw(
+    `UPDATE knex_migrations SET name = LEFT(name, LENGTH(name) - ?) || ? WHERE name LIKE ?`,
+    [otherExt.length + 1, `.${migrationExt}`, `%.${otherExt}`],
+  );
+}
 
 async function migrateAllTenants() {
   console.log('Fetching active tenants from master database...');
@@ -23,7 +35,8 @@ async function migrateAllTenants() {
       console.log(`\nMigrating tenant: ${tenant.subdomain} (DB: ${tenant.db_name})...`);
       try {
         const tenantDb = getTenantDb(tenant.db_name);
-        await tenantDb.migrate.latest({ directory: migrationsDir, extension: migrationExt });
+        await normalizeMigrationTracker(tenantDb);
+        await tenantDb.migrate.latest({ directory: migrationsDir, loadExtensions: [`.${migrationExt}`] });
         console.log(`  OK ${tenant.subdomain}`);
       } catch (err) {
         failed++;
