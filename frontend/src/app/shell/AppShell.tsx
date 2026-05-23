@@ -126,7 +126,17 @@ export function AppShell() {
             </nav>
           ) : (
             <>
-              <nav className="space-y-0.5 px-2 pt-1" aria-label="Primary">
+              <div className="px-2 pt-3 pb-2">
+                <button
+                  type="button"
+                  onClick={() => setPaletteOpen(true)}
+                  className="flex w-full items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-2.5 py-1.5 text-[12px] text-muted-2 transition hover:text-ink"
+                >
+                  <span>Search</span>
+                  <KbdHint>⌘K</KbdHint>
+                </button>
+              </div>
+              <nav className="space-y-0.5 px-2" aria-label="Primary">
                 <NavLink
                   to="/dashboard"
                   className={({ isActive }) =>
@@ -204,15 +214,6 @@ export function AppShell() {
                   <span className="text-[12px] text-muted-2">→</span>
                 </span>
               </NavLink>
-  
-              <button
-                type="button"
-                onClick={() => setPaletteOpen(true)}
-                className="mx-2 mt-3 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12px] text-muted-2 transition hover:bg-surface-2 hover:text-muted"
-              >
-                <span>Search</span>
-                <KbdHint>⌘K</KbdHint>
-              </button>
             </>
           )}
         </div>
