@@ -6,7 +6,7 @@ import { db } from './knex.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(here, './tenant/migrations');
 const migrationExt = import.meta.url.endsWith('.js') ? 'js' : 'ts';
-const ALREADY_PRESENT_CODES = new Set(['42P07', '42701', '42710', '42P16']);
+const ALREADY_PRESENT_CODES = new Set(['42P07', '42701', '42710']);
 
 // Re-extension knex_migrations entries to match the loader; avoids "corrupt directory" on .ts/.js drift.
 async function normalizeMigrationTracker(): Promise<void> {

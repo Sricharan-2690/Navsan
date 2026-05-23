@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(here, './tenant/migrations');
 const migrationExt = import.meta.url.endsWith('.js') ? 'js' : 'ts';
 
-const ALREADY_PRESENT_CODES = new Set(['42P07', '42701', '42710', '42P16']);
+const ALREADY_PRESENT_CODES = new Set(['42P07', '42701', '42710']);
 
 async function normalizeMigrationTracker(target: Knex): Promise<void> {
   const hasTracker = await target.schema.hasTable('knex_migrations');
