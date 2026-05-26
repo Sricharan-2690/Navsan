@@ -6,7 +6,7 @@ import { normalizeJob } from '@/features/jobs/services/jobNormalizers';
 
 export type ExternalApplySkill = {
   skill_name: string;
-  proficiency_level: string;
+  proficiency_level?: string;
 };
 
 export type ExternalApplyFormDataJson = {

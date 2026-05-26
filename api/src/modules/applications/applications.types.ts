@@ -43,7 +43,7 @@ export interface ApplicationFormData {
   accuracy_declaration?: boolean;
   privacy_notice_seen?: boolean;
   privacy_notice_seen_at?: string;
-  skills?: Array<{ skill_name: string; proficiency_level: string }>;
+  skills?: Array<{ skill_name: string; proficiency_level?: string }>;
 }
 
 export interface AudioSubmissionInput {
@@ -85,7 +85,7 @@ export interface Application {
   accuracy_declaration?: boolean | null;
   privacy_notice_seen?: boolean | null;
   privacy_notice_seen_at?: string | null;
-  skills?: Array<{ skill_name: string; proficiency_level: string }> | null;
+  skills?: Array<{ skill_name: string; proficiency_level?: string }> | null;
 }
 
 export interface Stage1CallbackInput {

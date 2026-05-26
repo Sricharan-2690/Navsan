@@ -127,35 +127,8 @@ export async function submitApplicationController(request: FastifyRequest, reply
     });
   }
 
-  // --- Mandatory Skill Assessment Validation ---
+  // Retrieve full job details for downstream queue context
   const formattedJob = await formatJobResponse(db, job);
-  const coreSkills = Array.isArray(formattedJob.core_skills)
-    ? formattedJob.core_skills
-    : [];
-
-  if (Array.isArray(coreSkills) && coreSkills.length > 0) {
-    const candidateSkills = parsedFormData.skills || [];
-    const missingSkills: string[] = [];
-
-    for (const requiredSkill of coreSkills) {
-      const found = candidateSkills.find((s: any) =>
-        s.skill_name?.toLowerCase() === requiredSkill.toLowerCase() &&
-        s.proficiency_level &&
-        s.proficiency_level.trim() !== ''
-      );
-      if (!found) {
-        missingSkills.push(requiredSkill);
-      }
-    }
-
-    if (missingSkills.length > 0) {
-      return reply.status(400).send({
-        error: 'Skill Self-Assessment is mandatory for all required skills',
-        missing_skills: missingSkills,
-        message: `Please provide proficiency levels for: ${missingSkills.join(', ')}`
-      });
-    }
-  }
 
   // Idempotency: Prevent duplicate applications
   const existingCandidate = await db('candidates').where({ email }).first();

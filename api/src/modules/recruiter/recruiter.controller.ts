@@ -82,7 +82,7 @@ export async function updateApplicationNotesController(
   if (!db) {
     return reply.status(400).send({ error: 'Tenant Context Missing' });
   }
-  
+
   if (!user) {
     return reply.status(401).send({ error: 'Unauthorized' });
   }
