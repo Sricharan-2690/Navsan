@@ -48,6 +48,7 @@ export const envConfig = {
   EMAIL_CANCELLATION_DELAY_MS: process.env.EMAIL_CANCELLATION_DELAY_MS ? Number(process.env.EMAIL_CANCELLATION_DELAY_MS) : 900000, // 15 mins default
 
   RECAPTCHA_SECRET_KEY: process.env.RECAPTCHA_SECRET_KEY || '',
+  RECAPTCHA_MIN_SCORE: process.env.RECAPTCHA_MIN_SCORE ? Number(process.env.RECAPTCHA_MIN_SCORE) : 0.5,
 
   // Internal service-to-service secret (AI Pipeline → Node API callback)
   INTERNAL_SECRET: process.env.INTERNAL_SECRET || 'dev-internal-secret-change-in-prod',

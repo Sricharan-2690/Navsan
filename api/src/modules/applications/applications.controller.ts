@@ -140,7 +140,10 @@ export async function submitApplicationController(request: FastifyRequest, reply
   }
 
   // 1. Verify reCAPTCHA
-  const isHuman = await verifyRecaptcha(recaptcha_token);
+  const isHuman = await verifyRecaptcha(recaptcha_token, {
+    expectedAction: 'submit_application',
+    remoteIp: request.ip,
+  });
   if (!isHuman) {
     return reply.status(400).send({ error: 'Security verification failed (reCAPTCHA)' });
   }

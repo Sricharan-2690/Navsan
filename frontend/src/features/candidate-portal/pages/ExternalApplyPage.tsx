@@ -14,9 +14,12 @@ import { Pill } from '@/shared/ui/Pill';
 import { ToneBanner } from '@/shared/ui/ToneBanner';
 import { ErrorBlock, LoadingBlock } from '@/shared/ui/StateBlock';
 import { cn } from '@/shared/ui/cn';
+import { normalizeRecaptchaSiteKey, useRecaptcha } from '@/features/candidate-portal/hooks/useRecaptcha';
 
 const NOTICE_VERSION = '1.0';
 const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+
+
 
 const QUALIFICATION_OPTIONS = ['High school', 'Diploma', 'Bachelor’s', 'Master’s', 'PhD', 'Other'];
 const NOTICE_PERIOD_OPTIONS = ['Immediate', '15 days', '30 days', '60 days', '90 days', 'Other'];
@@ -81,6 +84,11 @@ export function ExternalApplyPage() {
   const navigate = useNavigate();
   const { tenant } = useTenant();
   const resolvedJobId = jobId?.trim() ?? '';
+
+  const siteKey = normalizeRecaptchaSiteKey(import.meta.env.VITE_RECAPTCHA_SITE_KEY);
+  const { executeRecaptcha, isReady } = useRecaptcha(siteKey);
+
+
 
   const jobQuery = useQuery({
     queryKey: ['public-jobs', resolvedJobId],
@@ -177,18 +185,34 @@ export function ExternalApplyPage() {
     setResume(file);
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setShowErrors(true);
     setError(null);
     if (isInvalid || !resume) return;
+
+    let recaptchaToken = 'test_token';
+    if (siteKey) {
+      try {
+        const token = await executeRecaptcha('submit_application');
+        if (!token) {
+          setError('Security verification could not be completed. Please wait a moment and try again.');
+          return;
+        }
+        recaptchaToken = token;
+      } catch (err) {
+        console.warn('[reCAPTCHA] Failed to execute:', err);
+        setError('Security verification could not be completed. Please wait a moment and try again.');
+        return;
+      }
+    }
 
     const payload: ExternalApplyPayload = {
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
       job_id: resolvedJobId,
-      recaptcha_token: 'public-apply',
+      recaptcha_token: recaptchaToken,
       resume,
       form_data: {
         preferred_name: name.trim(),
@@ -484,10 +508,13 @@ export function ExternalApplyPage() {
           </Section>
 
           {error && <ToneBanner tone="bad">{error}</ToneBanner>}
+          {siteKey && !isReady && (
+            <p className="text-[12px] text-muted">Loading security verification before submission…</p>
+          )}
 
           <button
             type="submit"
-            disabled={submitMutation.isPending}
+            disabled={submitMutation.isPending || Boolean(siteKey) && !isReady}
             className="tb-focus mt-2 inline-flex items-center justify-center gap-1.5 rounded-md border border-accent bg-accent px-4 py-3 text-[14px] font-semibold text-accent-ink transition hover:border-accent-hover hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitMutation.isPending ? (
@@ -495,6 +522,8 @@ export function ExternalApplyPage() {
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Submitting…
               </>
+            ) : siteKey && !isReady ? (
+              'Loading security check…'
             ) : (
               'Submit application'
             )}
