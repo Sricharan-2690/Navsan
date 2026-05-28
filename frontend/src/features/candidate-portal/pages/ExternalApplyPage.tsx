@@ -261,9 +261,7 @@ export function ExternalApplyPage() {
       </header>
 
       <main className="mx-auto max-w-2xl px-5 py-8">
-        <Link to="/" className="tb-focus mb-4 inline-block text-[13px] text-muted hover:text-ink">
-          ← All roles
-        </Link>
+
         <h1 className="text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{job.title}</h1>
         <div className="mt-2 flex flex-wrap gap-2 text-[13px] text-muted">
           {job.department && <Pill tone="neutral">{job.department}</Pill>}
@@ -702,9 +700,7 @@ function JobClosedPage({ job }: { job: Job }) {
       </header>
 
       <main className="mx-auto max-w-2xl px-5 py-8">
-        <Link to="/" className="tb-focus mb-4 inline-block text-[13px] text-muted hover:text-ink">
-          ← All roles
-        </Link>
+
 
         <h1 className="text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">
           {job.title}
